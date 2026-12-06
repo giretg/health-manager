@@ -50,7 +50,7 @@ npm run typecheck
 npm run pack        # egeszseg-wiki.mcpb összeállítása
 ```
 
-Kipróbálás más MCP-kliensben: `HEALTHWIKI_DIR=/út/a/mappához node dist/index.js` (stdio).
+Kipróbálás más MCP-kliensben: `HEALTHWIKI_DIR=/út/a/mappához node dist/index.mjs` (stdio).
 
 Felépítés: `src/vault.ts` (mappa, nyilvántartás, verziók), `src/sources.ts` (betöltés, szövegkinyerés), `src/wiki.ts` (írás forráskényszerrel, index, keresés, lint, visszavonás, export), `src/server.ts` (MCP eszközök és promptok), `src/templates.ts` (wiki-szabályok és skillek).
 

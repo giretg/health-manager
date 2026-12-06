@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "egeszseg-wiki",
   "display_name": "Egészség-wiki",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Saját leleteidből (EESZT / Egészségablak PDF-ek) forráshivatkozásos egészségügyi wiki, a gépeden tárolva.",
   "long_description": "Az Egészség-wiki a letöltött egészségügyi dokumentumaidból a Claude segítségével rendezett, forráshivatkozásos tudásbázist épít: laborértékek időrendben, diagnózisok, gyógyszerek, orvosok, idővonal. Minden állítás az eredeti leletre és oldalszámra mutat, a változások visszavonhatók. Csevegni tudsz a saját adataiddal, összefoglalót kérhetsz orvosi vizit előtt, és életmód-javaslatokat. Az adatok egy mappában maradnak a gépeden. Nem orvosi eszköz, nem diagnosztizál.",
   "author": {
@@ -20,11 +20,11 @@
   ],
   "server": {
     "type": "node",
-    "entry_point": "dist/index.js",
+    "entry_point": "dist/index.mjs",
     "mcp_config": {
       "command": "node",
       "args": [
-        "${__dirname}/dist/index.js"
+        "${__dirname}/dist/index.mjs"
       ],
       "env": {
         "HEALTHWIKI_DIR": "${user_config.wiki_folder}"

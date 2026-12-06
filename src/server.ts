@@ -7,7 +7,7 @@ import { importSources, addNote, LOW_TEXT_CHARS } from './sources.js'
 import { writePages, readPage, search, listChanges, revert, lint, coverage, exportHtml, regenerate } from './wiki.js'
 import { SERVER_INSTRUCTIONS, PROMPTS } from './templates.js'
 
-export const VERSION = '0.1.0'
+export const VERSION = '0.1.1'
 const MAX_CHARS_PER_READ = 40_000
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
@@ -15,10 +15,13 @@ const text = (value: unknown): { content: Content[] } => ({
   content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
 })
 
+let ensureReady: () => Promise<void> = async () => {}
+
 /** A hibát az AI-nak szövegként adjuk vissza (isError), hogy javítani tudja a hívást. */
 function safe<A>(fn: (args: A) => Promise<{ content: Content[] }>) {
   return async (args: A) => {
     try {
+      await ensureReady()
       return await fn(args)
     } catch (err) {
       const msg = err instanceof UserError ? err.message : `Váratlan hiba: ${(err as Error).message}`
@@ -51,8 +54,20 @@ const pageInput = z.object({
 })
 
 export async function createServer(vault: Vault): Promise<McpServer> {
-  await vault.init()
-  await regenerate(vault)
+  // A mappa előkészítése nem akadályozhatja az indulást: hiba esetén minden eszközhívás
+  // újrapróbálja, és érthető hibát ad vissza (pl. nem írható mappa).
+  let ready = false
+  ensureReady = async () => {
+    if (ready) return
+    try {
+      await vault.init()
+      await regenerate(vault)
+      ready = true
+    } catch (err) {
+      throw new UserError(`A wiki mappa (${vault.root}) nem hozható létre vagy nem írható: ${(err as Error).message}. Válassz másik mappát a bővítmény beállításaiban.`)
+    }
+  }
+  await ensureReady().catch((err) => process.stderr.write(`${(err as Error).message}\n`))
   const server = new McpServer({ name: 'egeszseg-wiki', version: VERSION }, { instructions: SERVER_INSTRUCTIONS })
 
   server.registerTool('wiki_status', {

@@ -1,11 +1,11 @@
 {
   "name": "egeszseg-wiki",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Nyílt forráskódú, helyi egészségügyi wiki: saját leletekből forráshivatkozásos tudásbázis a saját AI-előfizetéseddel",
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "node --import tsx --test test/*.test.ts",
-    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/index.js --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node18 --outfile=dist/index.mjs --banner:js=\"import{createRequire as __cr}from'module';const require=__cr(import.meta.url);\"",
     "pack": "npm run build && node scripts/pack.mjs"
   },
   "license": "MIT",

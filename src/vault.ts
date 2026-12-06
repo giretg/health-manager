@@ -65,7 +65,8 @@ export class Vault {
 
   static defaultRoot(): string {
     const fromEnv = process.env.HEALTHWIKI_DIR?.trim()
-    if (fromEnv) return path.resolve(fromEnv.replace(/^~(?=$|[\\/])/, os.homedir()))
+    // A Claude Desktop be nem helyettesített változót (${...}) is átadhat: ilyenkor az alapmappa.
+    if (fromEnv && !fromEnv.includes('${')) return path.resolve(fromEnv.replace(/^~(?=$|[\\/])/, os.homedir()))
     return path.join(os.homedir(), 'Documents', 'Egeszseg-wiki')
   }
 

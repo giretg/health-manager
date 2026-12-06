@@ -7,7 +7,7 @@ const root = path.resolve(import.meta.dirname, '..')
 const stage = path.join(root, '.tmp', 'mcpb')
 rmSync(stage, { recursive: true, force: true })
 mkdirSync(path.join(stage, 'dist'), { recursive: true })
-cpSync(path.join(root, 'dist', 'index.js'), path.join(stage, 'dist', 'index.js'))
+cpSync(path.join(root, 'dist', 'index.mjs'), path.join(stage, 'dist', 'index.mjs'))
 for (const f of ['manifest.json', 'LICENSE', 'README.md', 'icon.png']) {
   if (existsSync(path.join(root, f))) cpSync(path.join(root, f), path.join(stage, f))
 }
