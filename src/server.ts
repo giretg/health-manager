@@ -1,9 +1,8 @@
-import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { Vault, UserError } from './vault.js'
-import { importSources, addNote, LOW_TEXT_CHARS } from './sources.js'
+import { Vault, UserError, DIRS } from './vault.js'
+import { importSources, addNote, dropItems, localItems, LOW_TEXT_CHARS } from './sources.js'
 import { writePages, readPage, search, listChanges, revert, lint, coverage, exportHtml, regenerate } from './wiki.js'
 import { SERVER_INSTRUCTIONS, PROMPTS } from './templates.js'
 
@@ -14,21 +13,6 @@ type Content = { type: 'text'; text: string } | { type: 'image'; data: string; m
 const text = (value: unknown): { content: Content[] } => ({
   content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
 })
-
-let ensureReady: () => Promise<void> = async () => {}
-
-/** A hibát az AI-nak szövegként adjuk vissza (isError), hogy javítani tudja a hívást. */
-function safe<A>(fn: (args: A) => Promise<{ content: Content[] }>) {
-  return async (args: A) => {
-    try {
-      await ensureReady()
-      return await fn(args)
-    } catch (err) {
-      const msg = err instanceof UserError ? err.message : `Váratlan hiba: ${(err as Error).message}`
-      return { content: [{ type: 'text' as const, text: msg }], isError: true }
-    }
-  }
-}
 
 const sourceRef = z.object({
   id: z.string().describe('Forrás azonosító (src-… vagy note-…)'),
@@ -53,21 +37,53 @@ const pageInput = z.object({
   expectedCount: z.number().int().positive().optional(),
 })
 
-export async function createServer(vault: Vault): Promise<McpServer> {
-  // A mappa előkészítése nem akadályozhatja az indulást: hiba esetén minden eszközhívás
-  // újrapróbálja, és érthető hibát ad vissza (pl. nem írható mappa).
+export type ServerOptions = {
+  /** local: helyi bővítmény (helyi útvonalak is betölthetők); remote: felhős szerver a felhasználó Drive-jával. */
+  mode?: 'local' | 'remote'
+  /** A felhős változat feltöltő oldala (a felhasználó ide tölti fel a leleteit). */
+  uploadUrl?: string
+}
+
+export async function createServer(vault: Vault, opts: ServerOptions = {}): Promise<McpServer> {
+  const remote = opts.mode === 'remote'
+  const dropHint = remote
+    ? `Új leletek feltöltése: ${opts.uploadUrl ?? 'a szerver /feltoltes oldalán'} (a Drive „Egészség-wiki/Bedobo” mappájába kerülnek).`
+    : `Új leletek: másold őket ide: ${path.join(vault.root, DIRS.drop)}`
+  // A tár előkészítése nem akadályozhatja az indulást: hiba esetén minden eszközhívás
+  // újrapróbálja, és érthető hibát ad vissza (pl. nem írható mappa, lejárt Google-belépés).
   let ready = false
-  ensureReady = async () => {
+  const ensureReady = async () => {
     if (ready) return
     try {
       await vault.init()
-      await regenerate(vault)
+      if (!(await vault.storage.exists(`${DIRS.wiki}/index.md`))) await regenerate(vault)
       ready = true
     } catch (err) {
-      throw new UserError(`A wiki mappa (${vault.root}) nem hozható létre vagy nem írható: ${(err as Error).message}. Válassz másik mappát a bővítmény beállításaiban.`)
+      const msg = (err as Error).message
+      if (/\(401\)|invalid_grant/.test(msg)) throw new UserError('A Google-belépés lejárt vagy visszavonták. Csatlakoztasd újra az Egészség-wiki connectort a Claude beállításaiban.')
+      throw new UserError(`A wiki tár (${vault.root}) nem hozható létre vagy nem írható: ${msg}`)
     }
   }
-  await ensureReady().catch((err) => process.stderr.write(`${(err as Error).message}\n`))
+  if (!remote) {
+    await ensureReady().then(() => regenerate(vault)).catch((err) => process.stderr.write(`${(err as Error).message}\n`))
+  }
+
+  /** A hibát az AI-nak szövegként adjuk vissza (isError), hogy javítani tudja a hívást. */
+  function safe<A>(fn: (args: A) => Promise<{ content: Content[] }>) {
+    return async (args: A) => {
+      try {
+        await ensureReady()
+        return await fn(args)
+      } catch (err) {
+        const raw = (err as Error).message
+        const msg = err instanceof UserError ? raw
+          : /\(401\)|invalid_grant/.test(raw) ? 'A Google-belépés lejárt vagy visszavonták. Csatlakoztasd újra az Egészség-wiki connectort a Claude beállításaiban.'
+          : `Váratlan hiba: ${raw}`
+        return { content: [{ type: 'text' as const, text: msg }], isError: true }
+      }
+    }
+  }
+
   const server = new McpServer({ name: 'egeszseg-wiki', version: VERSION }, { instructions: SERVER_INSTRUCTIONS })
 
   server.registerTool('wiki_status', {
@@ -77,9 +93,9 @@ export async function createServer(vault: Vault): Promise<McpServer> {
   }, safe(async () => {
     const sources = await vault.sources()
     const pages = await vault.listPages()
-    const drop = (await fs.readdir(vault.dropDir)).filter((f) => !f.startsWith('.') && f !== 'betoltve')
+    const drop = (await vault.storage.list(DIRS.drop)).filter((e) => !e.isDir && !e.name.startsWith('.'))
     return text({
-      folder: vault.root, dropFolder: vault.dropDir, filesWaitingInDropFolder: drop.length,
+      folder: vault.root, howToAddDocuments: dropHint, filesWaitingInDropFolder: drop.length,
       coverage: coverage(sources, pages.length),
       next: drop.length ? 'Új fájlok vannak a Bedobó mappában: source_import' : sources.some((s) => s.status !== 'done') ? 'Feldolgozatlan források: wiki-epites munkafolyamat' : 'Minden forrás feldolgozva.',
     })
@@ -90,7 +106,10 @@ export async function createServer(vault: Vault): Promise<McpServer> {
     description: 'Betölti a leleteket (PDF, kép, txt, md). Paraméter nélkül a Bedobó mappát olvassa be; megadhatók fájlok vagy mappák is. Az eredeti fájl változatlanul a sources/ mappába kerül, az azonos tartalmú fájl nem kerül be kétszer.',
     inputSchema: { paths: z.array(z.string()).optional().describe('Fájlok vagy mappák teljes útvonala; üresen a Bedobó mappa') },
   }, safe(async ({ paths }: { paths?: string[] }) => {
-    const result = await importSources(vault, paths ?? [])
+    if (remote && paths?.length) throw new UserError(`A felhős változat nem lát helyi fájlokat. ${dropHint}`)
+    const items = paths?.length ? await localItems(paths) : await dropItems(vault)
+    if (!items.length) return text({ imported: [], message: `A Bedobó mappa üres. ${dropHint}` })
+    const result = await importSources(vault, items)
     await regenerate(vault)
     return text(result)
   }))
@@ -115,7 +134,7 @@ export async function createServer(vault: Vault): Promise<McpServer> {
     const src = await vault.source(id)
     if (!src) throw new UserError(`Nincs ilyen forrás: ${id}`)
     if (src.kind === 'image') {
-      const data = (await fs.readFile(path.join(vault.sourcesDir, src.storedAs))).toString('base64')
+      const data = ((await vault.storage.readBytes(`${DIRS.sources}/${src.storedAs}`)) ?? Buffer.alloc(0)).toString('base64')
       const ext = path.extname(src.storedAs).toLowerCase()
       const mimeType = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg'
       return { content: [
@@ -208,8 +227,8 @@ export async function createServer(vault: Vault): Promise<McpServer> {
     description: 'Egy vagy több oldalból nyomtatható HTML-t készít az exports/ mappába (pl. orvosi összefoglaló). A fájl útvonalát adja vissza.',
     inputSchema: { paths: z.array(z.string()).min(1), title: z.string() },
   }, safe(async ({ paths, title }: { paths: string[]; title: string }) => {
-    const file = await exportHtml(vault, paths, title)
-    return text({ file, hint: 'Nyisd meg böngészőben, és nyomtasd ki vagy mentsd PDF-be.' })
+    const out = await exportHtml(vault, paths, title)
+    return text({ file: out.link, hint: remote ? 'A fájl a Drive „Egészség-wiki/exports” mappájában van; letöltés után böngészőben nyomtatható.' : 'Nyisd meg böngészőben, és nyomtasd ki vagy mentsd PDF-be.' })
   }))
 
   // ---------- skillek promptként ----------
