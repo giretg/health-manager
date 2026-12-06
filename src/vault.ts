@@ -90,6 +90,8 @@ export class Vault {
   }
 
   async init(): Promise<void> {
+    // Gyors út: ha a nyilvántartás megvan, a tár már elő van készítve (a Drive-on ez egy hívás).
+    if (await this.storage.exists(REGISTRY)) return
     for (const dir of [DIRS.drop, DIRS.sources, DIRS.wiki, DIRS.exports, DIRS.text, DIRS.versions]) await this.storage.mkdirp(dir)
     if (!(await this.storage.exists(`${DIRS.wiki}/WIKI.md`))) await this.storage.writeText(`${DIRS.wiki}/WIKI.md`, WIKI_MD)
     if (!(await this.storage.exists(REGISTRY))) await this.storage.writeText(REGISTRY, '[]\n')

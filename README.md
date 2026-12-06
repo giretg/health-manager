@@ -23,6 +23,10 @@ Ehhez Claude Pro vagy Max előfizetés és a [Claude Desktop](https://claude.com
 
 A beépített munkafolyamatok a Claude „+” menüjében is elérhetők: *Első lépések*, *Wiki építése a leletekből*, *Wiki karbantartása*, *Összefoglaló orvosi vizitre*, *Életmód-javaslatok*.
 
+## Felhős változat (Claude web és mobil, adatok a saját Google Drive-odban)
+
+A felhős változat távoli MCP szerverként fut a Google Cloud Runon. A leleteket és a wikit a **saját Google Drive-od „Egészség-wiki” mappájában** tárolja, a szerver maga nem őriz adatot. A Claude-ba egyéni connectorként kötöd be, így a mobilappból is működik, a leleteket pedig egy egyszerű feltöltő oldalon, telefonról is feltöltheted. Telepítés a saját Google Cloud projektedbe: [docs/FELHO.md](docs/FELHO.md).
+
 ## Hogyan működik
 
 ```
@@ -52,7 +56,7 @@ npm run pack        # egeszseg-wiki.mcpb összeállítása
 
 Kipróbálás más MCP-kliensben: `HEALTHWIKI_DIR=/út/a/mappához node dist/index.mjs` (stdio).
 
-Felépítés: `src/vault.ts` (mappa, nyilvántartás, verziók), `src/sources.ts` (betöltés, szövegkinyerés), `src/wiki.ts` (írás forráskényszerrel, index, keresés, lint, visszavonás, export), `src/server.ts` (MCP eszközök és promptok), `src/templates.ts` (wiki-szabályok és skillek).
+Felépítés: `src/storage.ts` (helyi mappa / memória tároló), `src/drive-storage.ts` (Google Drive tároló), `src/vault.ts` (nyilvántartás, verziók), `src/sources.ts` (betöltés, szövegkinyerés), `src/wiki.ts` (írás forráskényszerrel, index, keresés, lint, visszavonás, export), `src/server.ts` (MCP eszközök és promptok), `src/templates.ts` (wiki-szabályok és skillek), `src/remote/` (felhős szerver: OAuth, feltöltő oldal).
 
 ## Ütemterv
 

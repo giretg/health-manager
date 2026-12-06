@@ -14,21 +14,6 @@ const text = (value: unknown): { content: Content[] } => ({
   content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
 })
 
-let ensureReady: () => Promise<void> = async () => {}
-
-/** A hibát az AI-nak szövegként adjuk vissza (isError), hogy javítani tudja a hívást. */
-function safe<A>(fn: (args: A) => Promise<{ content: Content[] }>) {
-  return async (args: A) => {
-    try {
-      await ensureReady()
-      return await fn(args)
-    } catch (err) {
-      const msg = err instanceof UserError ? err.message : `Váratlan hiba: ${(err as Error).message}`
-      return { content: [{ type: 'text' as const, text: msg }], isError: true }
-    }
-  }
-}
-
 const sourceRef = z.object({
   id: z.string().describe('Forrás azonosító (src-… vagy note-…)'),
   page: z.number().int().positive().optional().describe('Oldalszám az eredeti dokumentumban'),
@@ -64,20 +49,41 @@ export async function createServer(vault: Vault, opts: ServerOptions = {}): Prom
   const dropHint = remote
     ? `Új leletek feltöltése: ${opts.uploadUrl ?? 'a szerver /feltoltes oldalán'} (a Drive „Egészség-wiki/Bedobo” mappájába kerülnek).`
     : `Új leletek: másold őket ide: ${path.join(vault.root, DIRS.drop)}`
-  // A mappa előkészítése nem akadályozhatja az indulást: hiba esetén minden eszközhívás
-  // újrapróbálja, és érthető hibát ad vissza (pl. nem írható mappa).
+  // A tár előkészítése nem akadályozhatja az indulást: hiba esetén minden eszközhívás
+  // újrapróbálja, és érthető hibát ad vissza (pl. nem írható mappa, lejárt Google-belépés).
   let ready = false
-  ensureReady = async () => {
+  const ensureReady = async () => {
     if (ready) return
     try {
       await vault.init()
-      await regenerate(vault)
+      if (!(await vault.storage.exists(`${DIRS.wiki}/index.md`))) await regenerate(vault)
       ready = true
     } catch (err) {
-      throw new UserError(`A wiki mappa (${vault.root}) nem hozható létre vagy nem írható: ${(err as Error).message}. Válassz másik mappát a bővítmény beállításaiban.`)
+      const msg = (err as Error).message
+      if (/\(401\)|invalid_grant/.test(msg)) throw new UserError('A Google-belépés lejárt vagy visszavonták. Csatlakoztasd újra az Egészség-wiki connectort a Claude beállításaiban.')
+      throw new UserError(`A wiki tár (${vault.root}) nem hozható létre vagy nem írható: ${msg}`)
     }
   }
-  await ensureReady().catch((err) => process.stderr.write(`${(err as Error).message}\n`))
+  if (!remote) {
+    await ensureReady().then(() => regenerate(vault)).catch((err) => process.stderr.write(`${(err as Error).message}\n`))
+  }
+
+  /** A hibát az AI-nak szövegként adjuk vissza (isError), hogy javítani tudja a hívást. */
+  function safe<A>(fn: (args: A) => Promise<{ content: Content[] }>) {
+    return async (args: A) => {
+      try {
+        await ensureReady()
+        return await fn(args)
+      } catch (err) {
+        const raw = (err as Error).message
+        const msg = err instanceof UserError ? raw
+          : /\(401\)|invalid_grant/.test(raw) ? 'A Google-belépés lejárt vagy visszavonták. Csatlakoztasd újra az Egészség-wiki connectort a Claude beállításaiban.'
+          : `Váratlan hiba: ${raw}`
+        return { content: [{ type: 'text' as const, text: msg }], isError: true }
+      }
+    }
+  }
+
   const server = new McpServer({ name: 'egeszseg-wiki', version: VERSION }, { instructions: SERVER_INSTRUCTIONS })
 
   server.registerTool('wiki_status', {
