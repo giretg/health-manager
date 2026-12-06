@@ -1,16 +1,16 @@
-import { promises as fs } from 'node:fs'
-import path from 'node:path'
 import os from 'node:os'
+import path from 'node:path'
 import YAML from 'yaml'
 import { WIKI_MD } from './templates.js'
+import { type Storage, normalizePath, listRecursive } from './storage.js'
 
 /**
- * A wiki-tár egy sima mappa a felhasználó gépén:
- *   Bedobo/            ide húzza a felhasználó az új leleteket
+ * A wiki-tár szerkezete (helyi mappában vagy a felhasználó Google Drive-jában):
+ *   Bedobo/            ide kerülnek az új leletek
  *   sources/           az eredeti fájlok, változatlanul (soha nem törlődnek)
  *   wiki/              a Markdown oldalak (WIKI.md szabály, index.md és log.md generált)
  *   exports/           nyomtatható összefoglalók
- *   .healthwiki/       forrásnyilvántartás, kinyert szöveg, változásnapló, verziók
+ *   .healthwiki/       forrásnyilvántartás, kinyert szöveg, változásnapló, verziók, oldaljegyzék
  */
 export type SourceStatus = 'inbox' | 'processing' | 'done' | 'reprocess'
 export type SourceKind = 'pdf' | 'text' | 'image' | 'human_note'
@@ -45,6 +45,7 @@ export type PageFrontmatter = {
 }
 
 export type WikiPage = { path: string; fm: PageFrontmatter; body: string }
+export type PageMeta = { path: string; type: string; title: string; summary: string; version: number }
 
 export type ChangeEntry = {
   seq: number
@@ -60,8 +61,26 @@ export type ChangeEntry = {
 
 export const GENERATED = new Set(['index.md', 'log.md', 'WIKI.md'])
 
+export const DIRS = {
+  drop: 'Bedobo',
+  dropDone: 'Bedobo/betoltve',
+  sources: 'sources',
+  wiki: 'wiki',
+  exports: 'exports',
+  meta: '.healthwiki',
+  text: '.healthwiki/text',
+  versions: '.healthwiki/versions',
+} as const
+const REGISTRY = '.healthwiki/sources.json'
+const CHANGES = '.healthwiki/changes.jsonl'
+const MANIFEST = '.healthwiki/pages.json'
+
 export class Vault {
-  constructor(readonly root: string) {}
+  private manifestCache: PageMeta[] | null = null
+
+  constructor(readonly storage: Storage) {}
+
+  get root() { return this.storage.location }
 
   static defaultRoot(): string {
     const fromEnv = process.env.HEALTHWIKI_DIR?.trim()
@@ -70,33 +89,20 @@ export class Vault {
     return path.join(os.homedir(), 'Documents', 'Egeszseg-wiki')
   }
 
-  get dropDir() { return path.join(this.root, 'Bedobo') }
-  get sourcesDir() { return path.join(this.root, 'sources') }
-  get wikiDir() { return path.join(this.root, 'wiki') }
-  get exportsDir() { return path.join(this.root, 'exports') }
-  get metaDir() { return path.join(this.root, '.healthwiki') }
-  get textDir() { return path.join(this.metaDir, 'text') }
-  get versionsDir() { return path.join(this.metaDir, 'versions') }
-  get registryFile() { return path.join(this.metaDir, 'sources.json') }
-  get changesFile() { return path.join(this.metaDir, 'changes.jsonl') }
-
   async init(): Promise<void> {
-    for (const dir of [this.dropDir, this.sourcesDir, this.wikiDir, this.exportsDir, this.textDir, this.versionsDir]) {
-      await fs.mkdir(dir, { recursive: true })
-    }
-    const wikiMd = path.join(this.wikiDir, 'WIKI.md')
-    if (!(await exists(wikiMd))) await fs.writeFile(wikiMd, WIKI_MD, 'utf8')
-    if (!(await exists(this.registryFile))) await fs.writeFile(this.registryFile, '[]\n', 'utf8')
-    if (!(await exists(this.changesFile))) await fs.writeFile(this.changesFile, '', 'utf8')
+    for (const dir of [DIRS.drop, DIRS.sources, DIRS.wiki, DIRS.exports, DIRS.text, DIRS.versions]) await this.storage.mkdirp(dir)
+    if (!(await this.storage.exists(`${DIRS.wiki}/WIKI.md`))) await this.storage.writeText(`${DIRS.wiki}/WIKI.md`, WIKI_MD)
+    if (!(await this.storage.exists(REGISTRY))) await this.storage.writeText(REGISTRY, '[]\n')
+    if (!(await this.storage.exists(CHANGES))) await this.storage.writeText(CHANGES, '')
   }
 
   // ---------- forrásnyilvántartás ----------
   async sources(): Promise<SourceEntry[]> {
-    return JSON.parse(await fs.readFile(this.registryFile, 'utf8')) as SourceEntry[]
+    return JSON.parse((await this.storage.readText(REGISTRY)) ?? '[]') as SourceEntry[]
   }
 
   async saveSources(list: SourceEntry[]): Promise<void> {
-    await writeAtomic(this.registryFile, JSON.stringify(list, null, 2) + '\n')
+    await this.storage.writeText(REGISTRY, JSON.stringify(list, null, 2) + '\n')
   }
 
   async source(id: string): Promise<SourceEntry | undefined> {
@@ -113,96 +119,113 @@ export class Vault {
   }
 
   async sourceText(id: string): Promise<string[]> {
-    const file = path.join(this.textDir, `${id}.json`)
-    if (!(await exists(file))) return []
-    return JSON.parse(await fs.readFile(file, 'utf8')) as string[]
+    const raw = await this.storage.readText(`${DIRS.text}/${id}.json`)
+    return raw ? (JSON.parse(raw) as string[]) : []
+  }
+
+  async writeSourceText(id: string, pages: string[]): Promise<void> {
+    await this.storage.writeText(`${DIRS.text}/${id}.json`, JSON.stringify(pages))
   }
 
   // ---------- wikioldalak ----------
-  pageFile(p: string): string {
-    const file = path.resolve(this.wikiDir, p)
-    if (!file.startsWith(this.wikiDir + path.sep)) throw new UserError(`Érvénytelen útvonal: ${p}`)
-    return file
+  pageKey(p: string): string {
+    let rel: string
+    try { rel = normalizePath(p) } catch { throw new UserError(`Érvénytelen útvonal: ${p}`) }
+    if (!rel || rel !== p) throw new UserError(`Érvénytelen útvonal: ${p}`)
+    return `${DIRS.wiki}/${rel}`
+  }
+
+  async readRaw(p: string): Promise<string | null> {
+    return this.storage.readText(this.pageKey(p))
   }
 
   async readPage(p: string): Promise<WikiPage | null> {
-    const file = this.pageFile(p)
-    if (!(await exists(file))) return null
-    return parsePage(p, await fs.readFile(file, 'utf8'))
+    const raw = await this.readRaw(p)
+    return raw === null ? null : parsePage(p, raw)
   }
 
   async writePage(page: WikiPage): Promise<void> {
-    const file = this.pageFile(page.path)
-    await fs.mkdir(path.dirname(file), { recursive: true })
-    await writeAtomic(file, serializePage(page))
+    await this.storage.writeText(this.pageKey(page.path), serializePage(page))
+    await this.updateManifest(page.path, page)
   }
 
   async deletePage(p: string): Promise<void> {
-    await fs.rm(this.pageFile(p), { force: true })
+    await this.storage.remove(this.pageKey(p))
+    await this.updateManifest(p, null)
   }
 
   async listPages(): Promise<WikiPage[]> {
     const out: WikiPage[] = []
-    const walk = async (dir: string) => {
-      for (const ent of await fs.readdir(dir, { withFileTypes: true })) {
-        const full = path.join(dir, ent.name)
-        if (ent.isDirectory()) await walk(full)
-        else if (ent.name.endsWith('.md')) {
-          const rel = path.relative(this.wikiDir, full).split(path.sep).join('/')
-          if (GENERATED.has(rel)) continue
-          const page = parsePage(rel, await fs.readFile(full, 'utf8'))
-          if (page) out.push(page)
-        }
-      }
+    for (const key of await listRecursive(this.storage, DIRS.wiki)) {
+      if (!key.endsWith('.md')) continue
+      const rel = key.slice(DIRS.wiki.length + 1)
+      if (GENERATED.has(rel)) continue
+      const raw = await this.storage.readText(key)
+      if (raw !== null) out.push(parsePage(rel, raw))
     }
-    await walk(this.wikiDir)
     return out.sort((a, b) => a.path.localeCompare(b.path))
   }
 
+  /** Az oldalak címe és összefoglalója egy jegyzékből: a Drive-on így nem kell minden oldalt letölteni. */
+  async pageMeta(): Promise<PageMeta[]> {
+    if (this.manifestCache) return this.manifestCache
+    const raw = await this.storage.readText(MANIFEST)
+    if (raw) return (this.manifestCache = JSON.parse(raw) as PageMeta[])
+    return this.rebuildManifest()
+  }
+
+  async rebuildManifest(pages?: WikiPage[]): Promise<PageMeta[]> {
+    const list = (pages ?? (await this.listPages())).map(toMeta)
+    await this.storage.writeText(MANIFEST, JSON.stringify(list, null, 1))
+    return (this.manifestCache = list)
+  }
+
+  private async updateManifest(p: string, page: WikiPage | null) {
+    const list = (await this.pageMeta()).filter((m) => m.path !== p)
+    if (page) list.push(toMeta(page))
+    list.sort((a, b) => a.path.localeCompare(b.path))
+    await this.storage.writeText(MANIFEST, JSON.stringify(list, null, 1))
+    this.manifestCache = list
+  }
+
   // ---------- verziók és változásnapló ----------
-  versionFile(p: string, version: number): string {
-    return path.join(this.versionsDir, `${p.replace(/\//g, '__')}@v${version}.md`)
+  versionKey(p: string, version: number): string {
+    return `${DIRS.versions}/${p.replace(/\//g, '__')}@v${version}.md`
   }
 
   async snapshot(page: WikiPage): Promise<void> {
-    await fs.writeFile(this.versionFile(page.path, page.fm.version), serializePage(page), 'utf8')
+    await this.storage.writeText(this.versionKey(page.path, page.fm.version), serializePage(page))
   }
 
   async readVersion(p: string, version: number): Promise<WikiPage | null> {
-    const file = this.versionFile(p, version)
-    if (!(await exists(file))) {
+    const raw = await this.storage.readText(this.versionKey(p, version))
+    if (raw === null) {
       const current = await this.readPage(p)
       return current && current.fm.version === version ? current : null
     }
-    return parsePage(p, await fs.readFile(file, 'utf8'))
+    return parsePage(p, raw)
   }
 
   async changes(): Promise<ChangeEntry[]> {
-    const raw = await fs.readFile(this.changesFile, 'utf8')
+    const raw = (await this.storage.readText(CHANGES)) ?? ''
     return raw.split('\n').filter(Boolean).map((l) => JSON.parse(l) as ChangeEntry)
   }
 
   async appendChange(entry: Omit<ChangeEntry, 'seq' | 'at'>): Promise<ChangeEntry> {
     const all = await this.changes()
     const full: ChangeEntry = { seq: (all.at(-1)?.seq ?? 0) + 1, at: new Date().toISOString(), ...entry }
-    await fs.appendFile(this.changesFile, JSON.stringify(full) + '\n', 'utf8')
+    await this.storage.appendText(CHANGES, JSON.stringify(full) + '\n')
     return full
   }
 }
 
 export class UserError extends Error {}
 
-export async function exists(file: string): Promise<boolean> {
-  try { await fs.access(file); return true } catch { return false }
+function toMeta(p: WikiPage): PageMeta {
+  return { path: p.path, type: p.fm.type, title: p.fm.title, summary: p.fm.summary, version: p.fm.version }
 }
 
-async function writeAtomic(file: string, content: string): Promise<void> {
-  const tmp = `${file}.${process.pid}.tmp`
-  await fs.writeFile(tmp, content, 'utf8')
-  await fs.rename(tmp, file)
-}
-
-export function parsePage(p: string, raw: string): WikiPage | null {
+export function parsePage(p: string, raw: string): WikiPage {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(raw)
   if (!m) return { path: p, fm: { type: 'unknown', title: p, summary: '', sources: [], version: 0, updated: '' }, body: raw }
   const fm = (YAML.parse(m[1]) ?? {}) as PageFrontmatter
