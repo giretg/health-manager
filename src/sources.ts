@@ -2,13 +2,22 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { extractText, getDocumentProxy } from 'unpdf'
-import { Vault, UserError, exists, type SourceEntry, type SourceKind } from './vault.js'
+import { Vault, UserError, DIRS, type SourceEntry, type SourceKind } from './vault.js'
+import { listRecursive } from './storage.js'
 
 const PDF = new Set(['.pdf'])
 const TEXT = new Set(['.txt', '.md'])
 const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.webp'])
 /** Ennél kevesebb kinyert karakter egy oldalon: valószínűleg szkennelt kép. */
 export const LOW_TEXT_CHARS = 40
+export const MAX_FILE_BYTES = 40 * 1024 * 1024
+
+export type ImportItem = {
+  name: string
+  read: () => Promise<Buffer>
+  /** Sikeres betöltés (vagy duplikátum) után: pl. a Bedobóból a betoltve/ alá helyezés. */
+  done?: () => Promise<void>
+}
 
 export type ImportResult = {
   imported: { id: string; fileName: string; pages: number; lowTextPages: number[] }[]
@@ -16,20 +25,53 @@ export type ImportResult = {
   skipped: { fileName: string; reason: string }[]
 }
 
-export async function importSources(vault: Vault, inputs: string[] = []): Promise<ImportResult> {
+export function kindOf(name: string): SourceKind | null {
+  const ext = path.extname(name).toLowerCase()
+  return PDF.has(ext) ? 'pdf' : TEXT.has(ext) ? 'text' : IMAGE.has(ext) ? 'image' : null
+}
+
+/** A tár Bedobó mappájának fájljai; betöltés után a Bedobo/betoltve alá kerülnek. */
+export async function dropItems(vault: Vault): Promise<ImportItem[]> {
+  const st = vault.storage
+  const keys = (await listRecursive(st, DIRS.drop)).filter((k) => !k.startsWith(`${DIRS.dropDone}/`) && !path.basename(k).startsWith('.'))
+  return keys.map((key) => ({
+    name: path.basename(key),
+    read: async () => (await st.readBytes(key)) ?? Buffer.alloc(0),
+    done: async () => {
+      let target = `${DIRS.dropDone}/${path.basename(key)}`
+      if (await st.exists(target)) target = `${DIRS.dropDone}/${Date.now()}-${path.basename(key)}`
+      await st.move(key, target)
+    },
+  }))
+}
+
+/** Helyi fájlok vagy mappák (csak a helyi bővítményben); az eredetit nem mozgatjuk. */
+export async function localItems(inputs: string[]): Promise<ImportItem[]> {
+  const out: ImportItem[] = []
+  const walk = async (p: string) => {
+    const resolved = path.resolve(p)
+    let stat
+    try { stat = await fs.stat(resolved) } catch { throw new UserError(`Nem található: ${p}`) }
+    if (stat.isDirectory()) {
+      for (const ent of (await fs.readdir(resolved)).sort()) if (!ent.startsWith('.')) await walk(path.join(resolved, ent))
+    } else out.push({ name: path.basename(resolved), read: () => fs.readFile(resolved) })
+  }
+  for (const input of inputs) await walk(input)
+  return out
+}
+
+export async function importSources(vault: Vault, items: ImportItem[]): Promise<ImportResult> {
   const result: ImportResult = { imported: [], duplicates: [], skipped: [] }
-  const fromDrop = inputs.length === 0
-  const files = await collectFiles(fromDrop ? [vault.dropDir] : inputs, fromDrop ? vault.dropDir : null)
   const list = await vault.sources()
-  for (const file of files) {
-    const fileName = path.basename(file)
-    const ext = path.extname(file).toLowerCase()
-    const kind: SourceKind | null = PDF.has(ext) ? 'pdf' : TEXT.has(ext) ? 'text' : IMAGE.has(ext) ? 'image' : null
+  for (const item of items) {
+    const fileName = item.name
+    const kind = kindOf(fileName)
     if (!kind) { result.skipped.push({ fileName, reason: 'nem támogatott fájltípus (PDF, kép, txt, md)' }); continue }
-    const bytes = await fs.readFile(file)
+    const bytes = await item.read()
+    if (bytes.length > MAX_FILE_BYTES) { result.skipped.push({ fileName, reason: 'túl nagy fájl (max. 40 MB)' }); continue }
     const sha256 = crypto.createHash('sha256').update(bytes).digest('hex')
     const dup = list.find((s) => s.sha256 === sha256)
-    if (dup) { result.duplicates.push({ fileName, id: dup.id }); await moveImported(vault, file, fromDrop); continue }
+    if (dup) { result.duplicates.push({ fileName, id: dup.id }); await item.done?.(); continue }
     const id = `src-${sha256.slice(0, 10)}`
     let pages: string[]
     try {
@@ -39,18 +81,18 @@ export async function importSources(vault: Vault, inputs: string[] = []): Promis
       continue
     }
     const storedAs = `${id}-${safeName(fileName)}`
-    await fs.copyFile(file, path.join(vault.sourcesDir, storedAs))
-    await fs.writeFile(path.join(vault.textDir, `${id}.json`), JSON.stringify(pages), 'utf8')
-    const lowTextPages = pages.flatMap((t, i) => (t.replace(/\s+/g, '').length < LOW_TEXT_CHARS ? [i + 1] : []))
+    await vault.storage.writeBytes(`${DIRS.sources}/${storedAs}`, bytes)
+    await vault.writeSourceText(id, pages)
+    const lowTextPages = kind === 'pdf' ? pages.flatMap((t, i) => (t.replace(/\s+/g, '').length < LOW_TEXT_CHARS ? [i + 1] : [])) : []
     const entry: SourceEntry = {
       id, kind, fileName, storedAs, sha256, addedAt: new Date().toISOString(),
       pageCount: pages.length, lowTextPages, status: 'inbox', pagesWritten: [],
     }
     list.push(entry)
+    await vault.saveSources(list)
     result.imported.push({ id, fileName, pages: pages.length, lowTextPages })
-    await moveImported(vault, file, fromDrop)
+    await item.done?.()
   }
-  await vault.saveSources(list)
   return result
 }
 
@@ -62,8 +104,8 @@ export async function addNote(vault: Vault, text: string, occasion: string): Pro
   const sha256 = crypto.createHash('sha256').update(body).digest('hex')
   const id = `note-${sha256.slice(0, 10)}`
   const storedAs = `${id}.md`
-  await fs.writeFile(path.join(vault.sourcesDir, storedAs), body, 'utf8')
-  await fs.writeFile(path.join(vault.textDir, `${id}.json`), JSON.stringify([body]), 'utf8')
+  await vault.storage.writeText(`${DIRS.sources}/${storedAs}`, body)
+  await vault.writeSourceText(id, [body])
   const entry: SourceEntry = {
     id, kind: 'human_note', fileName: storedAs, storedAs, sha256, addedAt: now.toISOString(),
     pageCount: 1, lowTextPages: [], status: 'inbox', pagesWritten: [], occasion,
@@ -80,35 +122,6 @@ async function extractPages(kind: SourceKind, bytes: Buffer): Promise<string[]> 
   const pdf = await getDocumentProxy(new Uint8Array(bytes))
   const { text } = await extractText(pdf, { mergePages: false })
   return (Array.isArray(text) ? text : [text]).map((t) => t.replace(/[ \t]+\n/g, '\n').trim())
-}
-
-async function collectFiles(inputs: string[], skipDir: string | null): Promise<string[]> {
-  const out: string[] = []
-  const walk = async (p: string) => {
-    const resolved = path.resolve(p)
-    if (!(await exists(resolved))) throw new UserError(`Nem található: ${p}`)
-    const stat = await fs.stat(resolved)
-    if (stat.isDirectory()) {
-      for (const ent of await fs.readdir(resolved)) {
-        if (ent.startsWith('.')) continue
-        const child = path.join(resolved, ent)
-        if (skipDir && child === path.join(skipDir, 'betoltve')) continue
-        await walk(child)
-      }
-    } else out.push(resolved)
-  }
-  for (const input of inputs) await walk(input)
-  return out.sort()
-}
-
-/** A Bedobó mappából betöltött fájl a Bedobo/betoltve alá kerül; máshonnan csak másolunk. */
-async function moveImported(vault: Vault, file: string, fromDrop: boolean) {
-  if (!fromDrop) return
-  const done = path.join(vault.dropDir, 'betoltve')
-  await fs.mkdir(done, { recursive: true })
-  let target = path.join(done, path.basename(file))
-  if (await exists(target)) target = path.join(done, `${Date.now()}-${path.basename(file)}`)
-  await fs.rename(file, target)
 }
 
 function safeName(name: string): string {

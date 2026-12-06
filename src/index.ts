@@ -4,6 +4,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { Vault } from './vault.js'
+import { FsStorage } from './storage.js'
 import { createServer } from './server.js'
 
 // Régebbi beépített Node-futtatókörnyezetekhez (a PDF-olvasó újabb API-kat használ).
@@ -30,7 +31,7 @@ process.on('uncaughtException', (err) => logError('uncaughtException', err))
 process.on('unhandledRejection', (err) => logError('unhandledRejection', err))
 
 try {
-  const vault = new Vault(Vault.defaultRoot())
+  const vault = new Vault(new FsStorage(Vault.defaultRoot()))
   const server = await createServer(vault)
   await server.connect(new StdioServerTransport())
   process.stderr.write(`egeszseg-wiki ${process.version} fut, mappa: ${vault.root}\n`)

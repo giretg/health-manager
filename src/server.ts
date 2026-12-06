@@ -1,9 +1,8 @@
-import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { Vault, UserError } from './vault.js'
-import { importSources, addNote, LOW_TEXT_CHARS } from './sources.js'
+import { Vault, UserError, DIRS } from './vault.js'
+import { importSources, addNote, dropItems, localItems, LOW_TEXT_CHARS } from './sources.js'
 import { writePages, readPage, search, listChanges, revert, lint, coverage, exportHtml, regenerate } from './wiki.js'
 import { SERVER_INSTRUCTIONS, PROMPTS } from './templates.js'
 
@@ -53,7 +52,18 @@ const pageInput = z.object({
   expectedCount: z.number().int().positive().optional(),
 })
 
-export async function createServer(vault: Vault): Promise<McpServer> {
+export type ServerOptions = {
+  /** local: helyi bővítmény (helyi útvonalak is betölthetők); remote: felhős szerver a felhasználó Drive-jával. */
+  mode?: 'local' | 'remote'
+  /** A felhős változat feltöltő oldala (a felhasználó ide tölti fel a leleteit). */
+  uploadUrl?: string
+}
+
+export async function createServer(vault: Vault, opts: ServerOptions = {}): Promise<McpServer> {
+  const remote = opts.mode === 'remote'
+  const dropHint = remote
+    ? `Új leletek feltöltése: ${opts.uploadUrl ?? 'a szerver /feltoltes oldalán'} (a Drive „Egészség-wiki/Bedobo” mappájába kerülnek).`
+    : `Új leletek: másold őket ide: ${path.join(vault.root, DIRS.drop)}`
   // A mappa előkészítése nem akadályozhatja az indulást: hiba esetén minden eszközhívás
   // újrapróbálja, és érthető hibát ad vissza (pl. nem írható mappa).
   let ready = false
@@ -77,9 +87,9 @@ export async function createServer(vault: Vault): Promise<McpServer> {
   }, safe(async () => {
     const sources = await vault.sources()
     const pages = await vault.listPages()
-    const drop = (await fs.readdir(vault.dropDir)).filter((f) => !f.startsWith('.') && f !== 'betoltve')
+    const drop = (await vault.storage.list(DIRS.drop)).filter((e) => !e.isDir && !e.name.startsWith('.'))
     return text({
-      folder: vault.root, dropFolder: vault.dropDir, filesWaitingInDropFolder: drop.length,
+      folder: vault.root, howToAddDocuments: dropHint, filesWaitingInDropFolder: drop.length,
       coverage: coverage(sources, pages.length),
       next: drop.length ? 'Új fájlok vannak a Bedobó mappában: source_import' : sources.some((s) => s.status !== 'done') ? 'Feldolgozatlan források: wiki-epites munkafolyamat' : 'Minden forrás feldolgozva.',
     })
@@ -90,7 +100,10 @@ export async function createServer(vault: Vault): Promise<McpServer> {
     description: 'Betölti a leleteket (PDF, kép, txt, md). Paraméter nélkül a Bedobó mappát olvassa be; megadhatók fájlok vagy mappák is. Az eredeti fájl változatlanul a sources/ mappába kerül, az azonos tartalmú fájl nem kerül be kétszer.',
     inputSchema: { paths: z.array(z.string()).optional().describe('Fájlok vagy mappák teljes útvonala; üresen a Bedobó mappa') },
   }, safe(async ({ paths }: { paths?: string[] }) => {
-    const result = await importSources(vault, paths ?? [])
+    if (remote && paths?.length) throw new UserError(`A felhős változat nem lát helyi fájlokat. ${dropHint}`)
+    const items = paths?.length ? await localItems(paths) : await dropItems(vault)
+    if (!items.length) return text({ imported: [], message: `A Bedobó mappa üres. ${dropHint}` })
+    const result = await importSources(vault, items)
     await regenerate(vault)
     return text(result)
   }))
@@ -115,7 +128,7 @@ export async function createServer(vault: Vault): Promise<McpServer> {
     const src = await vault.source(id)
     if (!src) throw new UserError(`Nincs ilyen forrás: ${id}`)
     if (src.kind === 'image') {
-      const data = (await fs.readFile(path.join(vault.sourcesDir, src.storedAs))).toString('base64')
+      const data = ((await vault.storage.readBytes(`${DIRS.sources}/${src.storedAs}`)) ?? Buffer.alloc(0)).toString('base64')
       const ext = path.extname(src.storedAs).toLowerCase()
       const mimeType = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg'
       return { content: [
@@ -208,8 +221,8 @@ export async function createServer(vault: Vault): Promise<McpServer> {
     description: 'Egy vagy több oldalból nyomtatható HTML-t készít az exports/ mappába (pl. orvosi összefoglaló). A fájl útvonalát adja vissza.',
     inputSchema: { paths: z.array(z.string()).min(1), title: z.string() },
   }, safe(async ({ paths, title }: { paths: string[]; title: string }) => {
-    const file = await exportHtml(vault, paths, title)
-    return text({ file, hint: 'Nyisd meg böngészőben, és nyomtasd ki vagy mentsd PDF-be.' })
+    const out = await exportHtml(vault, paths, title)
+    return text({ file: out.link, hint: remote ? 'A fájl a Drive „Egészség-wiki/exports” mappájában van; letöltés után böngészőben nyomtatható.' : 'Nyisd meg böngészőben, és nyomtasd ki vagy mentsd PDF-be.' })
   }))
 
   // ---------- skillek promptként ----------

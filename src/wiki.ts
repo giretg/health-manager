@@ -1,8 +1,6 @@
-import { promises as fs } from 'node:fs'
-import path from 'node:path'
 import { marked } from 'marked'
 import {
-  Vault, UserError, GENERATED, serializePage,
+  Vault, UserError, GENERATED, DIRS, serializePage,
   type WikiPage, type SourceRef, type PageFrontmatter, type ChangeEntry, type SourceEntry,
 } from './vault.js'
 
@@ -196,7 +194,7 @@ const GROUPS: [string, string][] = [
 ]
 
 export async function regenerate(vault: Vault): Promise<void> {
-  const pages = await vault.listPages()
+  const pages = (await vault.pageMeta()).map((m) => ({ path: m.path, fm: m }))
   const sources = await vault.sources()
   const pending = sources.filter((s) => s.status !== 'done').length
   let index = `# Tartalom\n\n_Generált fájl, ne szerkeszd. ${pages.length} oldal, ${sources.length} forrás, ebből ${pending} feldolgozatlan._\n`
@@ -211,21 +209,22 @@ export async function regenerate(vault: Vault): Promise<void> {
     index += `\n## Egyéb\n\n`
     for (const p of other) index += `- [[${p.path}]] — ${p.fm.title}: ${p.fm.summary}\n`
   }
-  await fs.writeFile(path.join(vault.wikiDir, 'index.md'), index, 'utf8')
+  await vault.storage.writeText(`${DIRS.wiki}/index.md`, index)
 
   const changes = (await vault.changes()).slice(-200).reverse()
   let log = `# Változásnapló\n\n_Generált fájl. Visszavonás: wiki_revert a sorszámmal._\n\n| # | időpont | oldal | művelet | verzió | mi változott |\n|---|---|---|---|---|---|\n`
   for (const c of changes) {
     log += `| ${c.seq} | ${c.at.slice(0, 16).replace('T', ' ')} | ${c.path} | ${c.action} | ${c.fromVersion ?? '–'} → ${c.toVersion ?? '–'} | ${c.logEntry.replace(/\|/g, '/').replace(/\n/g, ' ')} |\n`
   }
-  await fs.writeFile(path.join(vault.wikiDir, 'log.md'), log, 'utf8')
+  await vault.storage.writeText(`${DIRS.wiki}/log.md`, log)
 }
 
 // ---------- olvasás ----------
 export async function readPage(vault: Vault, p: string, version?: number): Promise<string> {
   if (GENERATED.has(p)) {
-    const file = vault.pageFile(p)
-    return fs.readFile(file, 'utf8').catch(() => { throw new UserError(`Nincs ilyen oldal: ${p}`) })
+    const raw = await vault.storage.readText(`${DIRS.wiki}/${p}`)
+    if (raw === null) throw new UserError(`Nincs ilyen oldal: ${p}`)
+    return raw
   }
   const page = version !== undefined ? await vault.readVersion(p, version) : await vault.readPage(p)
   if (!page) throw new UserError(version !== undefined ? `Nincs ${version}. verzió: ${p}` : `Nincs ilyen oldal: ${p}`)
@@ -308,6 +307,7 @@ export type LintIssue = { type: string; path?: string; source?: string; detail: 
 
 export async function lint(vault: Vault) {
   const pages = await vault.listPages()
+  await vault.rebuildManifest(pages)
   const sources = await vault.sources()
   const registry = new Map(sources.map((s) => [s.id, s]))
   const paths = new Set(pages.map((p) => p.path))
@@ -373,7 +373,7 @@ function unsortedTableRow(body: string): string | null {
 }
 
 // ---------- export nyomtatható HTML-be ----------
-export async function exportHtml(vault: Vault, pagePaths: string[], title: string): Promise<string> {
+export async function exportHtml(vault: Vault, pagePaths: string[], title: string): Promise<{ path: string; link: string }> {
   const registry = new Map((await vault.sources()).map((s) => [s.id, s]))
   let html = ''
   const used = new Map<string, SourceEntry>()
@@ -392,9 +392,9 @@ table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #bbb;padding:
 h1{font-size:22px}h2{font-size:17px;margin-top:20px}footer{margin-top:28px;font-size:12px;color:#555}
 @media print{body{margin:0}}</style></head><body><h1>${escapeHtml(title)}</h1>${html}
 <footer><p>Források:</p><ul>${sourcesHtml}</ul><p>Készült: ${new Date().toISOString().slice(0, 10)}, Egészség-wiki. Nem orvosi dokumentum; az eredeti leletek az irányadók.</p></footer></body></html>`
-  const file = path.join(vault.exportsDir, `${new Date().toISOString().slice(0, 10)}-${normalize(title).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'export'}.html`)
-  await fs.writeFile(file, doc, 'utf8')
-  return file
+  const key = `${DIRS.exports}/${new Date().toISOString().slice(0, 10)}-${normalize(title).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'export'}.html`
+  await vault.storage.writeText(key, doc)
+  return { path: key, link: await vault.storage.linkFor(key) }
 }
 
 function escapeHtml(s: string): string {
