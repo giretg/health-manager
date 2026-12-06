@@ -1,0 +1,107 @@
+{
+  "manifest_version": "0.3",
+  "name": "egeszseg-wiki",
+  "display_name": "Egészség-wiki",
+  "version": "0.1.0",
+  "description": "Saját leleteidből (EESZT / Egészségablak PDF-ek) forráshivatkozásos egészségügyi wiki, a gépeden tárolva.",
+  "long_description": "Az Egészség-wiki a letöltött egészségügyi dokumentumaidból a Claude segítségével rendezett, forráshivatkozásos tudásbázist épít: laborértékek időrendben, diagnózisok, gyógyszerek, orvosok, idővonal. Minden állítás az eredeti leletre és oldalszámra mutat, a változások visszavonhatók. Csevegni tudsz a saját adataiddal, összefoglalót kérhetsz orvosi vizit előtt, és életmód-javaslatokat. Az adatok egy mappában maradnak a gépeden. Nem orvosi eszköz, nem diagnosztizál.",
+  "author": {
+    "name": "Egészség-wiki közreműködők"
+  },
+  "license": "MIT",
+  "icon": "icon.png",
+  "keywords": [
+    "egészség",
+    "EESZT",
+    "wiki",
+    "lelet",
+    "labor",
+    "health"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/dist/index.js"
+      ],
+      "env": {
+        "HEALTHWIKI_DIR": "${user_config.wiki_folder}"
+      }
+    }
+  },
+  "user_config": {
+    "wiki_folder": {
+      "type": "directory",
+      "title": "Wiki mappa",
+      "description": "Ebben a mappában tárolódnak a leleteid és a wiki. Az új leleteket a benne lévő Bedobo mappába másold.",
+      "required": true,
+      "default": "${DOCUMENTS}/Egeszseg-wiki"
+    }
+  },
+  "tools": [
+    {
+      "name": "wiki_status",
+      "description": "A wiki állapota és a következő lépés"
+    },
+    {
+      "name": "source_import",
+      "description": "Leletek betöltése a Bedobó mappából vagy megadott helyről"
+    },
+    {
+      "name": "source_list",
+      "description": "Betöltött források állapottal"
+    },
+    {
+      "name": "source_read",
+      "description": "Egy forrás szövege oldalanként"
+    },
+    {
+      "name": "note_add",
+      "description": "A felhasználó által közölt tény vagy javítás rögzítése forrásként"
+    },
+    {
+      "name": "wiki_read",
+      "description": "Wikioldal olvasása (korábbi verzió is)"
+    },
+    {
+      "name": "wiki_write",
+      "description": "Wikioldalak írása kötelező forráshivatkozással"
+    },
+    {
+      "name": "wiki_search",
+      "description": "Keresés a wikiben és a leletekben"
+    },
+    {
+      "name": "wiki_changes",
+      "description": "Változásnapló"
+    },
+    {
+      "name": "wiki_revert",
+      "description": "Változás visszavonása"
+    },
+    {
+      "name": "source_reprocess",
+      "description": "Forrás visszaküldése feldolgozásra"
+    },
+    {
+      "name": "wiki_lint",
+      "description": "Karbantartási ellenőrzés és feldolgozottság"
+    },
+    {
+      "name": "wiki_export",
+      "description": "Nyomtatható HTML export (pl. orvosi összefoglaló)"
+    }
+  ],
+  "prompts_generated": true,
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}
