@@ -67,6 +67,10 @@ A szerver csak a legszűkebb Drive-jogosultságot (`drive.file`) kéri. Ezzel ki
 - A hozzáférést bármikor visszavonhatod: [Google-fiók → Biztonság → Harmadik féltől származó hozzáférés](https://myaccount.google.com/connections).
 - A Claude azt látja, amit a beszélgetésben elolvas; ezt az Anthropic a Claude-fiókod beállításai szerint kezeli.
 
+## Miért csak egy példány?
+
+A szerver egy felhasználó kéréseit sorban hajtja végre (így két párhuzamos feltöltés vagy wiki-írás nem írja felül egymást a Drive-on), és az engedélykódok egyszeri felhasználását is a memóriában tartja. Mindkettő egy példányon belül érvényes, ezért a telepítő szkript `--max-instances 1` beállítással dolgozik. Egy család kiszolgálásához ez bőven elég; nagyobb, sokfelhasználós üzemhez közös zár (például Firestore) kellene.
+
 ## Helyi futtatás fejlesztéshez
 
 ```bash

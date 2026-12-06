@@ -34,8 +34,10 @@ URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value
 ENV_VARS="GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID};ALLOWED_EMAILS=${ALLOWED_EMAILS};PUBLIC_URL=${URL:-https://placeholder.invalid};GOOGLE_PROJECT_NUMBER=${PROJECT_NUMBER}"
 if [ -n "${GOOGLE_API_KEY:-}" ]; then ENV_VARS="${ENV_VARS};GOOGLE_API_KEY=${GOOGLE_API_KEY}"; fi
 
+# Egy példány: a felhasználónkénti sorba állítás és az engedélykódok egyszeri felhasználása
+# példányon belül érvényes. Egy család kiszolgálásához ez bőven elég (80 párhuzamos kérés).
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --allow-unauthenticated \
-  --memory 1Gi --cpu 1 --min-instances 0 --max-instances 3 --timeout 300 \
+  --memory 1Gi --cpu 1 --min-instances 0 --max-instances 1 --concurrency 80 --timeout 300 \
   --set-env-vars "^;^${ENV_VARS}" \
   --set-secrets "TOKEN_KEY=hw-token-key:latest,GOOGLE_CLIENT_SECRET=hw-google-client-secret:latest"
 

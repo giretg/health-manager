@@ -14,7 +14,7 @@ const STATE_TTL = 900
 
 export type GState =
   | { k: 'mcp'; cid: string; ru: string; cc: string; st?: string; res?: string }
-  | { k: 'web'; next?: string }
+  | { k: 'web'; n: string }
 type CodePayload = { cid: string; ru: string; cc: string; rt: string; em: string; res?: string }
 export type TokenPayload = { cid: string; rt: string; em: string }
 
@@ -24,6 +24,10 @@ export type TokenPayload = { cid: string; rt: string; em: string }
  * azonosítja, és a Google frissítő tokenje a kiadott tokenekben utazik.
  */
 export class StatelessOAuthProvider implements OAuthServerProvider {
+  /**
+   * Felhasznált engedélykódok. Csak egy példányon belül érvényes, ezért a telepítő szkript
+   * egyetlen Cloud Run példányt engedélyez; a kód ezen felül PKCE-hez kötött és 5 percig él.
+   */
   private usedCodes = new Map<string, number>()
 
   constructor(
@@ -35,7 +39,11 @@ export class StatelessOAuthProvider implements OAuthServerProvider {
 
   get clientsStore(): OAuthRegisteredClientsStore {
     return {
-      getClient: (clientId: string) => this.sealer.open<OAuthClientInformationFull>('client', clientId) ?? undefined,
+      getClient: (clientId: string) => {
+        // A lepecsételt adatban nincs benne a client_id (a pecsét maga az azonosító), ezért visszatesszük.
+        const info = this.sealer.open<Omit<OAuthClientInformationFull, 'client_id'>>('client', clientId)
+        return info ? { ...info, client_id: clientId } : undefined
+      },
       registerClient: (client: Omit<OAuthClientInformationFull, 'client_id' | 'client_id_issued_at'>) => {
         const issuedAt = Math.floor(Date.now() / 1000)
         const clientId = this.sealer.seal('client', { ...client, client_id_issued_at: issuedAt })

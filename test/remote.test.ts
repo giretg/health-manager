@@ -19,13 +19,18 @@ class FakeGoogle implements GoogleAuth {
 
 const drive = new FakeDrive()
 const google = new FakeGoogle()
+/** Valószerű, változó késleltetés, hogy a párhuzamos kérések tényleg összefésülődjenek. */
+const slowFetch = async (input: string, init: RequestInit = {}) => {
+  await new Promise((r) => setTimeout(r, Math.random() * 4))
+  return drive.fetch(input, init)
+}
 let server: Server
 let base = ''
 
 before(async () => {
   const app = createApp(
     { publicUrl: 'http://localhost', tokenKey: crypto.randomBytes(32).toString('base64'), allowedEmails: ['anna@example.com'] },
-    { google, storageFor: (rt) => new DriveStorage(() => google.accessToken(rt), { fetch: drive.fetch }) },
+    { google, storageFor: (rt) => new DriveStorage(() => google.accessToken(rt), { fetch: slowFetch }) },
   )
   await new Promise<void>((resolve) => { server = app.listen(0, () => resolve()) })
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -69,6 +74,17 @@ test('OAuth: metaadat, regisztráció, Google-bejelentkezés, PKCE, token, friss
   assert.equal(ref.status, 200)
 })
 
+test('az engedélykód és a frissítő token a kiadott klienshez kötött', async () => {
+  const { reg, verifier, back } = await login('anna@example.com')
+  const other = await (await get('/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ redirect_uris: ['https://claude.ai/api/mcp/auth_callback'], client_name: 'Masik', token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] }) })).json() as { client_id: string }
+  const form = (clientId: string) => new URLSearchParams({ grant_type: 'authorization_code', code: back.searchParams.get('code')!, code_verifier: verifier, client_id: clientId, redirect_uri: 'https://claude.ai/api/mcp/auth_callback' })
+  assert.equal((await get('/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form(other.client_id) })).status, 400)
+  const tok = await (await get('/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form(reg.client_id) })).json() as { refresh_token: string }
+  const refresh = (clientId: string) => get('/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tok.refresh_token, client_id: clientId }) })
+  assert.equal((await refresh(other.client_id)).status, 400)
+  assert.equal((await refresh(reg.client_id)).status, 200)
+})
+
 test('nem engedélyezett Google-fiók: access_denied a kliensnek', async () => {
   const { back } = await login('idegen@example.com')
   assert.equal(back.searchParams.get('error'), 'access_denied')
@@ -102,8 +118,15 @@ test('MCP a felhasználó Drive-ján + feltöltő oldal', async () => {
   // feltöltő oldal: bejelentkezés sütivel
   const page = await get('/feltoltes')
   assert.equal(page.status, 302)
-  const cb = await get(`/oauth/google/callback?${new URLSearchParams({ code: 'anna@example.com', state: google.lastState })}`)
-  const cookie = cb.headers.get('set-cookie')!.split(';')[0]
+  const loginCookie = page.headers.get('set-cookie')!.split(';')[0]
+  assert.match(loginCookie, /^hw_login=/)
+  const cbUrl = `/oauth/google/callback?${new URLSearchParams({ code: 'anna@example.com', state: google.lastState })}`
+  // login CSRF ellen: a böngészőhöz kötött süti nélkül a visszahívás elutasítva
+  assert.equal((await get(cbUrl)).status, 400)
+  assert.equal((await get(cbUrl, { headers: { cookie: 'hw_login=masik-bongeszo' } })).status, 400)
+  const cb = await get(cbUrl, { headers: { cookie: loginCookie } })
+  assert.equal(cb.status, 302)
+  const cookie = cb.headers.getSetCookie().find((c) => c.startsWith('hw_session='))!.split(';')[0]
   assert.equal((await get('/feltoltes', { headers: { cookie } })).status, 200)
   const doc = await PDFDocument.create()
   const font = await doc.embedFont(StandardFonts.Helvetica)
@@ -113,8 +136,19 @@ test('MCP a felhasználó Drive-ján + feltöltő oldal', async () => {
   const up = await (await get('/feltoltes/fajl?nev=lelet.pdf', { method: 'POST', headers: { cookie, 'X-HW': '1', 'Content-Type': 'application/octet-stream' }, body: pdf })).json() as { imported: { id: string }[] }
   assert.equal(up.imported.length, 1)
 
+  // párhuzamos feltöltések: egyik nyilvántartás-bejegyzés sem veszhet el
+  const pdfs = await Promise.all([1, 2, 3, 4, 5].map(async (i) => {
+    const d = await PDFDocument.create()
+    const f = await d.embedFont(StandardFonts.Helvetica)
+    d.addPage().drawText(`Vercukor ${i}.${i} mmol/l  2025-03-0${i}  Szent Janos Korhaz Laboratorium`, { x: 20, y: 700, size: 9, font: f })
+    return Buffer.from(await d.save())
+  }))
+  const ups = await Promise.all(pdfs.map(async (b, i) => (await (await get(`/feltoltes/fajl?nev=lelet-${i}.pdf`, { method: 'POST', headers: { cookie, 'X-HW': '1', 'Content-Type': 'application/octet-stream' }, body: b })).json()) as { imported: { id: string }[] }))
+  assert.equal(ups.flatMap((u) => u.imported).length, 5)
+
   const list = await rpc(token, 'tools/call', { name: 'source_list', arguments: { status: 'inbox' } })
   assert.match(list.result.content![0].text, new RegExp(up.imported[0].id))
+  for (const u of ups) assert.match(list.result.content![0].text, new RegExp(u.imported[0].id))
   const read = await rpc(token, 'tools/call', { name: 'source_read', arguments: { id: up.imported[0].id } })
   assert.match(read.result.content![0].text, /HbA1c 6\.1/)
 })
