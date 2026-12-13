@@ -1,6 +1,6 @@
 {
   "name": "egeszseg-wiki",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Nyílt forráskódú, helyi egészségügyi wiki: saját leletekből forráshivatkozásos tudásbázis a saját AI-előfizetéseddel",
   "scripts": {
     "typecheck": "tsc -p .",

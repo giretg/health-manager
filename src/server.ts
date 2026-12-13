@@ -6,7 +6,7 @@ import { importSources, addNote, dropItems, localItems, LOW_TEXT_CHARS } from '.
 import { writePages, readPage, search, listChanges, revert, lint, coverage, exportHtml, regenerate } from './wiki.js'
 import { SERVER_INSTRUCTIONS, PROMPTS } from './templates.js'
 
-export const VERSION = '0.1.1'
+export const VERSION = '0.1.2'
 const MAX_CHARS_PER_READ = 40_000
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }

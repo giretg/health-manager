@@ -21,6 +21,8 @@ Ehhez Claude Pro vagy Max előfizetés és a [Claude Desktop](https://claude.com
 4. Az Egészségablakból töltsd le a leleteidet PDF-ként, és másold őket a mappa `Bedobo` almappájába.
 5. A Claude-ban írd be: **„Töltsd be az új leleteimet, és építsd fel az egészség-wikimet.”**
 
+**Mobilon is szeretnéd olvasni?** Tedd a wiki mappáját a Google Drive asztali alkalmazás szinkronizált mappájába: a feldolgozás a gépen marad, a Claude mobilon a Drive connectorral olvassa a wikit. Útmutató: [docs/DRIVE-SZINKRON.md](docs/DRIVE-SZINKRON.md).
+
 A beépített munkafolyamatok a Claude „+” menüjében is elérhetők: *Első lépések*, *Wiki építése a leletekből*, *Wiki karbantartása*, *Összefoglaló orvosi vizitre*, *Életmód-javaslatok*.
 
 ## Hogyan működik
