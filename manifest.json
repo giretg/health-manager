@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "egeszseg-wiki",
   "display_name": "Egészség-wiki",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Saját leleteidből (EESZT / Egészségablak PDF-ek) forráshivatkozásos egészségügyi wiki, a gépeden tárolva.",
   "long_description": "Az Egészség-wiki a letöltött egészségügyi dokumentumaidból a Claude segítségével rendezett, forráshivatkozásos tudásbázist épít: laborértékek időrendben, diagnózisok, gyógyszerek, orvosok, idővonal. Minden állítás az eredeti leletre és oldalszámra mutat, a változások visszavonhatók. Csevegni tudsz a saját adataiddal, összefoglalót kérhetsz orvosi vizit előtt, és életmód-javaslatokat. Az adatok egy mappában maradnak a gépeden. Nem orvosi eszköz, nem diagnosztizál.",
   "author": {
@@ -35,7 +35,7 @@
     "wiki_folder": {
       "type": "directory",
       "title": "Wiki mappa",
-      "description": "Ebben a mappában tárolódnak a leleteid és a wiki. Az új leleteket a benne lévő Bedobo mappába másold.",
+      "description": "Ebben a mappában tárolódnak a leleteid és a wiki. Az új leleteket a benne lévő Bedobo mappába másold. Ha a Google Drive asztali alkalmazás szinkronizált mappáját választod, mobilon is olvashatod a wikit (lásd docs/DRIVE-SZINKRON.md).",
       "required": true,
       "default": "${DOCUMENTS}/Egeszseg-wiki"
     }
