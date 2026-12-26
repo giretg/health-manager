@@ -116,7 +116,7 @@ export async function addNote(vault: Vault, text: string, occasion: string): Pro
   return entry
 }
 
-async function extractPages(kind: SourceKind, bytes: Buffer): Promise<string[]> {
+export async function extractPages(kind: SourceKind, bytes: Buffer): Promise<string[]> {
   if (kind === 'text') return [bytes.toString('utf8')]
   if (kind === 'image') return ['']
   const pdf = await getDocumentProxy(new Uint8Array(bytes))
