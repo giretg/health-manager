@@ -189,7 +189,7 @@ function applyPatch(body: string, mode: PageInput['mode'], p: PageInput): string
 
 // ---------- generált index.md és log.md ----------
 const GROUPS: [string, string][] = [
-  ['', 'Áttekintés'], ['sources/', 'Leletek'], ['labs/', 'Laborértékek'], ['conditions/', 'Diagnózisok'],
+  ['', 'Áttekintés'], ['profile/', 'Rólam'], ['sources/', 'Leletek'], ['labs/', 'Laborértékek'], ['conditions/', 'Diagnózisok'],
   ['medications/', 'Gyógyszerek'], ['providers/', 'Orvosok és intézmények'], ['analyses/', 'Elemzések'],
 ]
 
@@ -336,7 +336,7 @@ export async function lint(vault: Vault) {
     if (p.body.includes('⚠️')) issues.push({ type: 'bizonytalan', path: p.path, detail: 'Az oldalon ⚠️ jelölés van (bizonytalan olvasat vagy ellentmondás).' })
   }
   for (const p of pages) {
-    if (['overview.md', 'timeline.md'].includes(p.path)) continue
+    if (['overview.md', 'timeline.md'].includes(p.path) || /^(profile|analyses)\//.test(p.path)) continue
     if (!inbound.get(p.path)) issues.push({ type: 'arva-oldal', path: p.path, detail: 'Egyetlen oldal sem hivatkozik rá ([[...]]).' })
   }
   for (const s of sources) {
@@ -391,7 +391,7 @@ export async function exportHtml(vault: Vault, pagePaths: string[], title: strin
 table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #bbb;padding:3px 8px;text-align:left}
 h1{font-size:22px}h2{font-size:17px;margin-top:20px}footer{margin-top:28px;font-size:12px;color:#555}
 @media print{body{margin:0}}</style></head><body><h1>${escapeHtml(title)}</h1>${html}
-<footer><p>Források:</p><ul>${sourcesHtml}</ul><p>Készült: ${new Date().toISOString().slice(0, 10)}, Egészség-wiki. Nem orvosi dokumentum; az eredeti leletek az irányadók.</p></footer></body></html>`
+<footer><p>Források:</p><ul>${sourcesHtml}</ul><p>Készült: ${new Date().toISOString().slice(0, 10)}, EXAI Egészség asszisztens. Nem orvosi dokumentum; az eredeti leletek az irányadók.</p></footer></body></html>`
   const key = `${DIRS.exports}/${new Date().toISOString().slice(0, 10)}-${normalize(title).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'export'}.html`
   await vault.storage.writeText(key, doc)
   return { path: key, link: await vault.storage.linkFor(key) }

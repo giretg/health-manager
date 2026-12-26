@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EXAI Egészség asszisztens</title>
+<meta name="description" content="Saját egészségügyi asszisztens, aki ismeri a teljes kórtörténetedet. Az adataid nálad maradnak.">
+<style>
+:root{--ink:#1d2b2a;--soft:#51635f;--paper:#f7f5ef;--card:#fff;--line:#d9d6ca;--green:#14594d;--amber:#9a5b00;--band:#dfece6}
+@media (prefers-color-scheme:dark){:root{--ink:#eceae2;--soft:#a9b8b2;--paper:#141b1a;--card:#1d2625;--line:#36423f;--green:#7cc7b3;--amber:#eab25c;--band:#26403a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.6 Georgia,'Times New Roman',serif}
+main{max-width:780px;margin:0 auto;padding:56px 20px 72px}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.12;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:27px;line-height:1.25;margin:56px 0 14px}
+p{margin:0 0 16px}.name,.small,figure,button,code,.btn{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+.name{font-weight:600;font-size:16px;color:var(--green);margin-bottom:28px}
+.small{font-size:15px;color:var(--soft)}
+a{color:var(--green)}
+.btn{display:inline-block;background:var(--green);color:var(--paper);text-decoration:none;font-size:18px;font-weight:600;padding:13px 24px;border-radius:8px;border:0}
+.btn:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+ol{padding-left:24px;margin:0 0 16px}li{margin-bottom:12px;padding-left:4px}
+code{background:var(--band);padding:2px 7px;border-radius:4px;font-size:16px;overflow-wrap:anywhere}
+button{font-size:15px;padding:6px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;cursor:pointer}
+figure{margin:28px 0 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px;font-size:16px;line-height:1.5}
+figcaption{color:var(--soft);font-size:14px;margin-bottom:16px}
+.ask{font-weight:600;margin-bottom:10px}
+svg{width:100%;height:auto;display:block;margin:12px 0}
+svg text{font:13px system-ui,sans-serif;fill:var(--soft)}
+dl{margin:0}dt{font-weight:700;margin-top:18px}dd{margin:4px 0 0}
+</style>
+</head>
+<body>
+<main>
+<p class="name">EXAI Egészség asszisztens</p>
+<h1>Legyen saját egészségügyi asszisztensed, aki ismeri a teljes kórtörténetedet.</h1>
+<p>Elolvassa az összes leletedet, kikérdez, ahogy egy háziorvos tenné, és onnantól bármit kérdezhetsz tőle. Felkészít az orvosi vizitre, követi az értékeidet, és rád szabott életmódprogramot állít össze.</p>
+<p><a class="btn" href="#telepites">Telepítés</a></p>
+
+<figure>
+<figcaption>Példa egy kitalált beteggel</figcaption>
+<p class="ask">„Aggódjak a vércukrom miatt?”</p>
+<p>Lassan emelkedik, és tavaly óta a referencia felett van, ezért érdemes a háziorvosoddal megbeszélni.</p>
+<svg viewBox="0 0 640 190" role="img" aria-label="Éhgyomri vércukor: 2021-ben 5,4, 2022-ben 5,7, 2024-ben 6,0, 2025-ben 6,5 mmol/l. A referenciatartomány felső határa 6,1.">
+<rect x="50" y="68" width="570" height="92" fill="var(--band)"/>
+<text x="58" y="152">referencia: 3,9–6,1 mmol/l</text>
+<polyline points="80,110 240,94 420,74 590,42" fill="none" stroke="var(--green)" stroke-width="3"/>
+<g fill="var(--green)"><circle cx="80" cy="110" r="5"/><circle cx="240" cy="94" r="5"/><circle cx="420" cy="74" r="5"/></g>
+<circle cx="590" cy="42" r="7" fill="var(--amber)"/>
+<g text-anchor="middle"><text x="80" y="98">5,4</text><text x="240" y="82">5,7</text><text x="420" y="60">6,0</text><text x="590" y="26" style="fill:var(--amber);font-weight:700">6,5 magas</text>
+<text x="80" y="182">2021</text><text x="240" y="182">2022</text><text x="420" y="182">2024</text><text x="590" y="182">2025</text></g>
+</svg>
+<p>Azt mondtad, hogy édesapád cukorbeteg volt, ezért ez nálad fontosabb jel. Kérdezd meg az orvosodtól, szükség van-e HbA1c-vizsgálatra. Írjak hozzá felkészítőt?</p>
+<p class="small" style="margin:0">Források: laborleletek, 2021.05.10., 2022.09.02., 2024.03.01., 2025.11.03.; beszélgetés, 2026.01.12.</p>
+</figure>
+
+<h2>Így ismer meg</h2>
+<ol>
+<li><strong>Letöltöd a leleteidet</strong> az EESZT Lakossági Portálról. Az asszisztens lépésről lépésre segít.</li>
+<li><strong>Elolvassa és rendszerezi őket.</strong> Sok leletnél ez több részletben megy, közben mást csinálhatsz.</li>
+<li><strong>Beszélgettek egy negyedórát</strong> arról, ami a leletekből nem derül ki: panaszok, gyógyszerek, család, életmód, célok.</li>
+</ol>
+
+<h2 id="telepites">Telepítés</h2>
+<p>A <a href="https://claude.com/download">Claude asztali alkalmazás</a> kell hozzá, és Claude-előfizetés. Mac és Windows is jó.</p>
+<ol>
+<li>A Claude-ban nyisd meg: <strong>Customize → Plugins → Add → Add marketplace</strong>.</li>
+<li>Másold be ezt a címet: <code id="repo">giretg/health-manager</code> <button type="button" data-copy="repo">Másolás</button></li>
+<li>Az <strong>EXAI Egészség asszisztens</strong> mellett nyomd meg az <strong>Add</strong> gombot.</li>
+<li>Indítsd el: <br><a class="btn" style="margin:10px 0" href="claude://claude.ai/new?q=Szeretn%C3%A9m%20elind%C3%ADtani%20az%20eg%C3%A9szs%C3%A9g%C3%BCgyi%20asszisztensemet.">Kezdjük el</a><br><span class="small">Ha a gomb nem nyitja meg a Claude-ot, írd be egy új beszélgetésbe:</span> <code id="first">Szeretném elindítani az egészségügyi asszisztensemet.</code> <button type="button" data-copy="first">Másolás</button></li>
+</ol>
+
+<h2>Gyakori kérdések</h2>
+<dl>
+<dt>Ki látja az adataimat?</dt>
+<dd>Mi nem. Nincs szerverünk, és semmit nem kapunk meg. A leleteid egy mappában vannak a gépeden vagy a saját Google Drive-odon. Amit az asszisztens elolvas, azt a Claude dolgozza fel, a saját előfizetésed adatkezelési feltételei szerint.</dd>
+<dt>Telefonon is működik?</dt>
+<dd>Ha a Google Drive-ot választod, igen: kérdezni akkor is tudsz, ha a géped ki van kapcsolva. Az új leletek feldolgozásához a gépeden nyitva kell lennie a Claude-nak. Ha csak a gépeden tárolod, akkor a gépeden használhatod.</dd>
+<dt>Mennyibe kerül?</dt>
+<dd>A plugin ingyenes és nyílt forráskódú. A Claude-előfizetésed keretét használja, sok lelet feldolgozása ezért több napig is tarthat.</dd>
+<dt>Helyettesíti az orvost?</dt>
+<dd>Nem. Elmagyaráz, összefüggéseket mutat, és segít jó kérdéseket feltenni. Diagnózist nem állít fel, gyógyszert nem módosít. Vészhelyzetben hívd a 112-t.</dd>
+</dl>
+<p class="small" style="margin-top:44px"><a href="https://github.com/giretg/health-manager">Forráskód a GitHubon</a>, MIT licenc</p>
+</main>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent).then(function () { b.textContent = 'Kimásolva' })
+  })
+})
+</script>
+</body>
+</html>

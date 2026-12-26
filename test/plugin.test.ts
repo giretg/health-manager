@@ -1,0 +1,163 @@
+import { test, before } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { promises as fs, readFileSync, readdirSync, existsSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
+import { FolderStorage } from '../src/storage.js'
+import { guessDocument, INTERVIEW_TOPICS } from '../src/journey.js'
+import { VERSION } from '../src/version.js'
+
+const PLUGIN = path.resolve('plugins/exai-egeszseg-asszisztens')
+const MOTOR = path.join(PLUGIN, 'skills/alap/scripts/motor.mjs')
+let dir = ''
+let downloads = ''
+
+const run = (args: string[], input?: unknown) => {
+  const r = spawnSync(process.execPath, [MOTOR, '--dir', dir, ...args], { encoding: 'utf8', input: input === undefined ? '' : JSON.stringify(input) })
+  return { code: r.status, out: r.stdout, err: r.stderr, json: () => JSON.parse(r.stdout) }
+}
+
+async function pdf(name: string, lines: string[]) {
+  const doc = await PDFDocument.create()
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  const page = doc.addPage([595, 842])
+  lines.forEach((l, i) => page.drawText(l, { x: 50, y: 780 - i * 18, size: 12, font }))
+  await fs.writeFile(path.join(downloads, name), await doc.save())
+}
+
+before(async () => {
+  dir = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'exai-')), 'EXAI Egeszseg asszisztens')
+  downloads = await fs.mkdtemp(path.join(os.tmpdir(), 'letoltesek-'))
+  await pdf('doc1.pdf', ['Minta Korhaz Laboratorium', 'Beteg: Minta Bela TAJ: 000000000', 'Mintavetel: 2021.05.10.', 'Glukoz 5.6 mmol/l Referencia tartomany 3.9-6.1'])
+  await pdf('doc2.pdf', ['Minta Korhaz Laboratorium', 'Beteg: Minta Bela', 'Mintavetel: 2025-11-03', 'Glukoz 6.9 mmol/l Referencia tartomany 3.9-6.1'])
+  await pdf('doc3.pdf', ['ZAROJELENTES', 'Beteg: Minta Bela, szul. 1970.01.01.', 'Felvetel: 2019.02.03.', 'Diagnozis: epekovesseg'])
+  await pdf('doc4.pdf', ['Ambulans lap, szakrendeles', 'Beteg: Minta Bela', '2024.06.01', 'Diagnozis: magas vernyomas'])
+  await pdf('szamla.pdf', ['Aram szamla, szolgaltato: Minta Energia Zrt.', 'Fizetendo osszeg: 12 000 Ft', 'Kelt: 2025.10.01'])
+})
+
+test('a lefordított motor verziója megegyezik a forráséval és a pluginéval', () => {
+  assert.equal(execFileSync(process.execPath, [MOTOR, 'version'], { encoding: 'utf8' }).trim(), VERSION)
+  for (const f of [path.join(PLUGIN, '.claude-plugin/plugin.json'), 'package.json', 'manifest.json']) assert.equal(JSON.parse(readFileSync(f, 'utf8')).version, VERSION, f)
+})
+
+test('a skillek neve egyezik a mappájukkal, és csak létező parancsra, skillre hivatkoznak', () => {
+  const skills = readdirSync(path.join(PLUGIN, 'skills'))
+  const help = execFileSync(process.execPath, [MOTOR, '--help'], { encoding: 'utf8' })
+  for (const s of skills) {
+    const md = readFileSync(path.join(PLUGIN, 'skills', s, 'SKILL.md'), 'utf8')
+    assert.match(md, new RegExp(`^---\\nname: ${s}\\ndescription: .{40,1024}\\n---`), s)
+    for (const [, ref] of md.matchAll(/`([a-z-]+)` skill/g)) assert.ok(skills.includes(ref), `${s} → ${ref}`)
+    for (const [, cmd] of md.matchAll(/`(status|init|candidates|import|queue|read|page|write|note|interview|interview-save|measurements|search|lint|changes|revert|reprocess|export)\b/g)) assert.match(help, new RegExp(`^  ${cmd}\\b`, 'm'), `${s}: ${cmd}`)
+    for (const [, link] of md.matchAll(/\]\((references\/[^)]+)\)/g)) assert.ok(existsSync(path.join(PLUGIN, 'skills', s, link)), link)
+  }
+})
+
+test('teljes út: leletek → feldolgozás → interjú → használat', () => {
+  // elgépelt mappa nem hoz létre új wikit
+  const typo = run(['status'])
+  assert.equal(typo.code, 1)
+  assert.match(typo.err, /még nincs wiki/)
+  assert.equal(existsSync(dir), false)
+
+  assert.equal(run(['init']).json().stage, 'leletek')
+
+  const c = run(['candidates', downloads]).json()
+  assert.equal(c.likely.length, 4)
+  assert.equal(c.otherPdfs, 1)
+  const imp = run(['import', '--likely', downloads]).json()
+  assert.equal(imp.imported, 4)
+  assert.equal(imp.status.stage, 'feldolgozas')
+  assert.equal(readdirSync(downloads).length, 5, 'az eredeti fájlok a helyükön maradnak')
+  assert.equal(run(['candidates', downloads]).json().alreadyImported, 4)
+
+  // sorrend: a zárójelentés és a laborok elöl, újabbtól a régebbi felé, az ambuláns lap a végén
+  const q = run(['queue']).json()
+  assert.deepEqual(q.items.map((i: { fileName: string }) => i.fileName), ['doc2.pdf', 'doc1.pdf', 'doc3.pdf', 'doc4.pdf'])
+
+  // a megkezdett lelet előre kerül
+  assert.match(run(['read', q.items[3].id]).out, /magas vernyomas/)
+  assert.equal(run(['queue']).json().items[0].fileName, 'doc4.pdf')
+
+  const lab = (date: string, v: string) => `| ${date} | ${v} | mmol/l | 3,9-6,1 | | x |`
+  const head = '## Mérések\n\n| dátum | érték | egység | ref. tartomány | jelzés | forrás |\n|---|---|---|---|---|---|\n'
+  q.items.forEach((it: { id: string }, i: number) => {
+    const pages: unknown[] = [{ path: `sources/lelet-${i}.md`, type: 'source', source_date: 'unknown', title: `Lelet ${i}`, summary: 's', body: 'b', sources: [{ id: it.id, page: 1 }] }]
+    if (i === 0) pages.push({ path: 'labs/glukoz.md', type: 'lab', title: 'Glükóz', summary: 's', body: head + lab('2025-11-03', '6,9'), sources: [{ id: it.id, page: 1 }] })
+    if (i === 1) pages.push({ path: 'labs/glukoz.md', mode: 'replaceSection', section: 'Mérések', content: head.split('\n\n')[1] + lab('2021-05-10', '5.6') + '\n' + lab('2025-11-03', '6,9'), sources: [{ id: it.id, page: 1 }] })
+    const w = run(['write'], { logEntry: 'lelet', sourceId: it.id, final: true, pages })
+    assert.equal(w.code, 0, w.err)
+  })
+  assert.deepEqual(run(['measurements']).json()[0].measurements.map((m: { value: number }) => m.value), [5.6, 6.9])
+
+  const st = run(['status']).json()
+  assert.equal(st.stage, 'interju')
+  assert.equal(st.interview.next, 'alapadatok')
+
+  // félbehagyott témakör ugyanott folytatható
+  assert.equal(run(['interview-save'], { topic: 'alapadatok', status: 'partial', answers: '55 éves.' }).json().next, 'alapadatok')
+  for (const t of INTERVIEW_TOPICS) {
+    const s = run(['interview-save'], t.key === 'lelki' ? { topic: t.key, status: 'skipped' } : { topic: t.key, status: 'done', answers: `Válasz: „${t.title}”` }).json()
+    if (s.sourceId) assert.equal(run(['write'], { logEntry: 'interjú', sourceId: s.sourceId, final: true, pages: [{ path: s.writePage, type: 'profile', title: t.title, summary: 's', body: '## Tények\n\nx', sources: [{ id: s.sourceId, page: 1 }] }] }).code, 0)
+  }
+  const end = run(['status']).json()
+  assert.equal(end.stage, 'hasznalat')
+  assert.equal(end.unwrittenNotes.length, 1, 'a félbehagyott válasz jegyzete még nincs beépítve')
+  assert.match(run(['page', 'index.md']).out, /## Rólam/)
+  assert.match(run(['export', 'profile/celok.md', '--title', 'Felkészítő']).out, /exports/)
+})
+
+test('hibás bemenet: érthető üzenet, nem nulla kilépési kód, nincs írás', () => {
+  for (const [args, input, re] of [
+    [['write'], { logEntry: 'x', pages: [{ path: 'labs/a.md', type: 'lab', title: 'a', summary: 'a', body: 'a' }] }, /forrás nélküli/],
+    [['interview-save'], { topic: 'nincs', status: 'done', answers: 'x' }, /Ismeretlen témakör/],
+    [['interview-save'], { topic: 'celok', status: 'done' }, /answers kötelező/],
+    [['note'], {}, /note bemenete/],
+    [['nincs-ilyen'], undefined, /Ismeretlen parancs/],
+  ] as const) {
+    const r = run([...args], input)
+    assert.equal(r.code, 1)
+    assert.match(r.err, re)
+  }
+})
+
+test('dátumbecslés: a jövőbeli és érvénytelen dátum nem számít', () => {
+  const g = guessDocument(['Szul.: 1970.01.01 Vizsgalat: 2024. 03. 01. Kontroll: 2031.01.01 Kod: 2024.45.99'], 'x.pdf', new Date('2026-01-01'))
+  assert.equal(g.date, '2024-03-01')
+})
+
+test('csatolt mappa: ha a törlés tiltott, az írás és a visszavonás akkor is működik', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'exai-eperm-'))
+  const st = new FolderStorage(root)
+  await st.writeText('a.md', 'egy')
+  const eperm = () => Promise.reject(Object.assign(new Error('tiltott'), { code: 'EPERM' }))
+  const rename = t.mock.method(fs, 'rename', eperm)
+  await st.writeText('a.md', 'kettő')
+  assert.equal(await st.readText('a.md'), 'kettő')
+  rename.mock.restore()
+  t.mock.method(fs, 'rm', eperm)
+  await st.remove('a.md')
+  assert.equal(await st.exists('a.md'), false)
+  assert.equal(readdirSync(path.join(root, '.healthwiki/kuka')).length, 1)
+})
+
+test('sérült PDF és nem támogatott fájl nem akasztja meg az utat, a hibakimenet üres marad', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'exai-serult-'))
+  const motor = (...args: string[]) => JSON.parse(execFileSync(process.execPath, [MOTOR, '--dir', root, ...args], { encoding: 'utf8' }))
+  motor('init')
+  const doc = await PDFDocument.create()
+  doc.addPage().drawText('Laboratorium', { x: 50, y: 500 })
+  const raw = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1')
+  // hibás kereszthivatkozási tábla: a PDF-olvasó helyreállítja, de figyelmeztet
+  await fs.writeFile(path.join(root, 'Bedobo/javithato.pdf'), raw.replace(/\nxref\n/, '\nxxxx\n').replace(/startxref\s+\d+/, 'startxref\n9'), 'latin1')
+  await fs.writeFile(path.join(root, 'Bedobo/rossz.pdf'), 'nem pdf')
+  await fs.writeFile(path.join(root, 'Bedobo/tabla.xlsx'), 'x')
+  const run1 = spawnSync(process.execPath, [MOTOR, '--dir', root, 'import'], { encoding: 'utf8' })
+  assert.equal(run1.stderr, '')
+  const imp = JSON.parse(run1.stdout)
+  assert.equal(imp.imported, 1)
+  assert.equal(imp.skipped.length, 2)
+  assert.equal(imp.status.documents.waitingInDropFolder, 0)
+  assert.deepEqual(readdirSync(path.join(root, 'Bedobo/nem-olvashato')).sort(), ['rossz.pdf', 'tabla.xlsx'])
+})

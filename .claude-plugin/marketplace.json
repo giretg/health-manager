@@ -1,0 +1,12 @@
+{
+  "name": "exai-egeszseg",
+  "description": "EXAI Egészség asszisztens: saját egészségügyi asszisztens a saját leleteidből",
+  "owner": { "name": "EXAI Egészség asszisztens közreműködők" },
+  "plugins": [
+    {
+      "name": "exai-egeszseg-asszisztens",
+      "source": "./plugins/exai-egeszseg-asszisztens",
+      "description": "Saját egészségügyi asszisztens, aki ismeri a teljes kórtörténetedet. Az adataid a te gépeden vagy a te Google Drive-odon maradnak."
+    }
+  ]
+}

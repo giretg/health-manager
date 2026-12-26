@@ -90,6 +90,34 @@ export class FsStorage implements Storage {
   async linkFor(p: string) { return this.abs(p) }
 }
 
+/**
+ * A Claude által csatolt mappákhoz. Ott a törlés alapból tiltott (EPERM), és emiatt a
+ * fájlcsere is elakadhat: ilyenkor helyben írunk, törlés helyett pedig a kukába mozgatunk.
+ */
+export class FolderStorage extends FsStorage {
+  private static readonly TMP = '.healthwiki/atmeneti.tmp'
+
+  async writeBytes(p: string, data: Buffer) {
+    const file = path.join(this.root, ...normalizePath(p).split('/'))
+    const tmp = path.join(this.root, ...FolderStorage.TMP.split('/'))
+    await fs.mkdir(path.dirname(file), { recursive: true })
+    await fs.mkdir(path.dirname(tmp), { recursive: true })
+    await fs.writeFile(tmp, data)
+    try { await fs.rename(tmp, file) } catch (e) {
+      if (!denied(e)) throw e
+      await fs.writeFile(file, data)
+    }
+  }
+  async remove(p: string) {
+    try { await super.remove(p) } catch (e) {
+      if (!denied(e)) throw e
+      await this.move(p, `.healthwiki/kuka/${Date.now()}-${path.basename(p)}`)
+    }
+  }
+}
+
+const denied = (e: unknown) => ['EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')
+
 export class MemoryStorage implements Storage {
   readonly files = new Map<string, Buffer>()
   readonly dirs = new Set<string>([''])

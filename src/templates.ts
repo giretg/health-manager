@@ -4,7 +4,7 @@
  * eszközökre átírva.
  */
 
-export const WIKI_MD = `# Wiki-szabályok — Egészség-napló
+export const WIKI_MD = `# Wiki-szabályok — EXAI Egészség asszisztens
 
 Ezt a fájlt te (a felhasználó) szerkesztheted. Az AI minden munka előtt elolvassa.
 
@@ -18,6 +18,7 @@ Ezt a fájlt te (a felhasználó) szerkesztheted. Az AI minden munka előtt elol
 - medications/<gyógyszer>.md (type: medication)
 - providers/<intézmény-vagy-orvos>.md (type: provider)
 - analyses/<téma>.md (type: analysis) — megőrzésre érdemes válaszok, orvosi összefoglalók
+- profile/<témakör>.md (type: profile) — amit az intake interjúban a felhasználó mondott magáról
 - timeline.md (type: timeline) — évenként, leletenként egy sor
 - overview.md (type: overview) — aktív diagnózisok, tartós eltérések, szedett gyógyszerek
 

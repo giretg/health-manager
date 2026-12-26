@@ -4,9 +4,9 @@ import { z } from 'zod'
 import { Vault, UserError, DIRS } from './vault.js'
 import { importSources, addNote, dropItems, localItems, LOW_TEXT_CHARS } from './sources.js'
 import { writePages, readPage, search, listChanges, revert, lint, coverage, exportHtml, regenerate } from './wiki.js'
+import { VERSION } from './version.js'
 import { SERVER_INSTRUCTIONS, PROMPTS } from './templates.js'
 
-export const VERSION = '0.1.2'
 const MAX_CHARS_PER_READ = 40_000
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
@@ -87,7 +87,7 @@ export async function createServer(vault: Vault, opts: ServerOptions = {}): Prom
   }, safe(async () => {
     const sources = await vault.sources()
     const pages = await vault.listPages()
-    const drop = (await vault.storage.list(DIRS.drop)).filter((e) => !e.isDir && !e.name.startsWith('.'))
+    const drop = await dropItems(vault)
     return text({
       folder: vault.root, howToAddDocuments: dropHint, filesWaitingInDropFolder: drop.length,
       coverage: coverage(sources, pages.length),

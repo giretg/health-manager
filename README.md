@@ -1,67 +1,62 @@
-# Egészség-wiki
+# EXAI Egészség asszisztens
 
-Saját egészségügyi dokumentumaidból (főleg az [Egészségablakból](https://www.eeszt.gov.hu/) letöltött PDF-ekből) rendezett, forráshivatkozásos wikit épít a saját AI-előfizetéseddel. Minden adat a gépeden marad, egy sima mappában.
+**Saját egészségügyi asszisztens, aki ismeri a teljes kórtörténetedet.** Elolvassa az összes leletedet, kikérdez, ahogy egy háziorvos tenné, és onnantól bármit kérdezhetsz tőle. Felkészít az orvosi vizitre, követi az értékeidet, és rád szabott életmódprogramot állít össze.
 
-- **Laborértékek időrendben**, mértékegységgel, referenciatartománnyal, minden sor mögött az eredeti lelet és oldalszám.
-- **Diagnózisok, gyógyszerek, orvosok, idővonal** és egy áttekintő oldal a jelenlegi állapotról.
-- **Csevegés** a saját adataiddal: a válasz megmondja, melyik leletből tudja.
-- **Összefoglaló orvosi vizit előtt**, nyomtatható formában.
-- **Életmód-javaslatok** a tartósan eltérő értékek alapján.
-- **Javítható és visszavonható:** minden változás naplózva, bármelyik visszaállítható; az eredeti leletek soha nem törlődnek.
+Claude plugin, a saját Claude-előfizetéseddel működik.
 
-> Az Egészség-wiki nem orvosi eszköz, nem diagnosztizál és nem helyettesíti az orvost. Az eredeti leletek az irányadók.
+> Nem orvosi eszköz, nem diagnosztizál és nem helyettesíti az orvost. Az eredeti leletek az irányadók.
 
-## Telepítés (Claude Desktop, 3 perc)
+## Telepítés
 
-Ehhez Claude Pro vagy Max előfizetés és a [Claude Desktop](https://claude.com/download) alkalmazás kell (Mac vagy Windows). API-kulcs nem kell.
+Kell hozzá a [Claude asztali alkalmazás](https://claude.com/download) (Mac vagy Windows) és Claude-előfizetés.
 
-1. Töltsd le az `egeszseg-wiki.mcpb` fájlt a [Kiadások](../../releases) oldalról.
-2. Kattints rá duplán (vagy húzd be a Claude Desktop ablakába), és nyomd meg a **Telepítés** gombot.
-3. Hagyd az alapértelmezett mappát (`Dokumentumok/Egeszseg-wiki`), vagy válassz másikat.
-4. Az Egészségablakból töltsd le a leleteidet PDF-ként, és másold őket a mappa `Bedobo` almappájába.
-5. A Claude-ban írd be: **„Töltsd be az új leleteimet, és építsd fel az egészség-wikimet.”**
+1. A Claude-ban: **Customize → Plugins → Add → Add marketplace**, és írd be: `giretg/health-manager`
+2. Az **EXAI Egészség asszisztens** mellett nyomd meg az **Add** gombot.
+3. Új beszélgetésben írd be: **„Szeretném elindítani az egészségügyi asszisztensemet.”**
 
-**Mobilon is szeretnéd olvasni?** Tedd a wiki mappáját a Google Drive asztali alkalmazás szinkronizált mappájába: a feldolgozás a gépen marad, a Claude mobilon a Drive connectorral olvassa a wikit. Útmutató: [docs/DRIVE-SZINKRON.md](docs/DRIVE-SZINKRON.md).
+Innen az asszisztens végigvezet: leletek letöltése az EESZT-ből, feldolgozás, negyedórás beszélgetés, utána szabad használat.
 
-A beépített munkafolyamatok a Claude „+” menüjében is elérhetők: *Első lépések*, *Wiki építése a leletekből*, *Wiki karbantartása*, *Összefoglaló orvosi vizitre*, *Életmód-javaslatok*.
+Claude Code-ban: `/plugin install exai-egeszseg-asszisztens --marketplace giretg/health-manager`
+
+## Hol vannak az adataid
+
+A készítőknek nincs szervere, és nem kapnak meg semmilyen adatot. A leletek és a tudásbázis egyetlen mappában vannak, te választod meg, hol:
+
+| | A gépeden | A saját Google Drive-odon |
+|---|---|---|
+| Leletek feldolgozása, interjú, írás | A gépen, nyitott Claude alkalmazással | Ugyanígy |
+| Kérdezés telefonról, bekapcsolt géppel | Igen, ha a gépen nyitva van a Claude | Igen |
+| Kérdezés telefonról, kikapcsolt géppel | Nem | Igen, a Claude Google Drive connectorával, csak olvasva |
+
+A mellékelt program (`motor.mjs`) nem használ hálózatot. Amit a Claude a munka során elolvas, azt az Anthropic a saját Claude-fiókod beállításai szerint kezeli. Ha artifactként kérsz dashboardot, az a Claude-fiókodba kerül, alapból csak te látod.
 
 ## Hogyan működik
 
+- `plugins/exai-egeszseg-asszisztens/skills/`: az asszisztens tudása arról, hogyan dolgozzon (indítás, feldolgozás, interjú, kérdezés, orvosi felkészítő, életmódprogram, dashboard, karbantartás).
+- `skills/alap/scripts/motor.mjs`: a tudásbázis motorja, a `src/` könyvtárból fordítva. Forrás nélküli állítást nem enged be, minden változást verzióz, és bármelyik visszavonható.
+
 ```
-Dokumentumok/Egeszseg-wiki/
-  Bedobo/        ide másolod az új leleteket (betöltés után a betoltve/ alá kerülnek)
+EXAI Egeszseg asszisztens/
+  Bedobo/        ide is tehetsz új leletet
   sources/       az eredeti fájlok, változatlanul
-  wiki/          a wikioldalak Markdownban (Obsidianban is megnyithatók)
-    WIKI.md      a wiki szabályai, te is szerkesztheted
-    index.md     tartalomjegyzék (generált)
-    log.md       változásnapló (generált)
+  wiki/          a tudásbázis Markdownban, tartalomjegyzékkel és változásnaplóval
   exports/       nyomtatható összefoglalók
-  .healthwiki/   nyilvántartás, kinyert szöveg, korábbi verziók
+  .healthwiki/   nyilvántartás, kinyert szöveg, korábbi verziók, az interjú állapota
 ```
-
-Az app egy helyi MCP szerver: a Claude Desktop indítja, és a Claude ezen keresztül olvassa a leleteket és írja a wikit. A szerver kikényszeríti a szabályokat: forrás nélküli állítás nem menthető, létező oldalt csak a jelenlegi verzió ismeretében lehet felülírni, minden írás verziót kap és visszavonható.
-
-Adatvédelem: az Egészség-wikinek nincs szervere. Amit a beszélgetésben a Claude elolvas, azt az Anthropic a te Claude-fiókod beállításai szerint kezeli.
 
 ## Fejlesztés
 
 ```bash
 npm install
-npm test            # tesztek
+npm test               # tesztek
 npm run typecheck
-npm run pack        # egeszseg-wiki.mcpb összeállítása
+npm run build:plugin   # a motor.mjs újrafordítása; a lefordított fájl a repó része
+claude plugin validate .
 ```
 
-Kipróbálás más MCP-kliensben: `HEALTHWIKI_DIR=/út/a/mappához node dist/index.mjs` (stdio).
+A `src/` módosítása után a `build:plugin` eredményét is commitold, a CI ellenőrzi. A verzió négy helyen szerepel (`src/version.ts`, `package.json`, `manifest.json`, `plugin.json`), a tesztek figyelik, hogy egyezzenek.
 
-Felépítés: `src/vault.ts` (mappa, nyilvántartás, verziók), `src/sources.ts` (betöltés, szövegkinyerés), `src/wiki.ts` (írás forráskényszerrel, index, keresés, lint, visszavonás, export), `src/server.ts` (MCP eszközök és promptok), `src/templates.ts` (wiki-szabályok és skillek).
-
-## Ütemterv
-
-- **MVP (0.1):** Claude Desktop bővítmény, betöltés, wiki-építés, karbantartás, visszavonás, orvosi összefoglaló, export.
-- **v1:** helyi wiki-néző böngészőben, szkennelt oldalak képként, laikus telepítési útmutató, aláírt kiadás.
-- **v2:** önálló asztali app (Tauri 2) saját csettel: API-kulcs, OpenRouter, helyi modell; Gmail-import, PubMed, OGYÉI gyógyszer-adatbázis.
-- **v3:** mobil, orvosi hozzáférés csak olvasási joggal.
+**Korábbi forma:** a repó Claude Desktop bővítményként (`npm run pack`, `.mcpb`) is lefordítható. Ugyanazt a mappát használja, de a végigvezetés és az interjú csak a pluginban van meg. Útmutató: [docs/DRIVE-SZINKRON.md](docs/DRIVE-SZINKRON.md).
 
 ## Licenc
 

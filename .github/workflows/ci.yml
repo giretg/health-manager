@@ -16,6 +16,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: A lefordított motor naprakész
+        run: npm run build:plugin && git diff --exit-code -- plugins
       - run: npm run pack
       - uses: actions/upload-artifact@v4
         with:

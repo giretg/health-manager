@@ -64,6 +64,7 @@ export const GENERATED = new Set(['index.md', 'log.md', 'WIKI.md'])
 export const DIRS = {
   drop: 'Bedobo',
   dropDone: 'Bedobo/betoltve',
+  dropFailed: 'Bedobo/nem-olvashato',
   sources: 'sources',
   wiki: 'wiki',
   exports: 'exports',
