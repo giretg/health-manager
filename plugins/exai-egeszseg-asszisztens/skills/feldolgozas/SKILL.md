@@ -13,7 +13,7 @@ Ha 10-nél több lelet vár, az első adag előtt mondd el egyszer: a feldolgoz�
 
 ## Egy adag
 
-1. `status`, majd `import` (útvonal nélkül), ha a `Bedobo` mappában vár valami.
+1. `status`, majd `import` (útvonal nélkül), ha a `Bedobo` mappában vár valami. Ha a válaszban van `skipped`, mondd el, melyik fájl miért nem tölthető be; ezek a `Bedobo/nem-olvashato` mappába kerülnek, és nem akadályozzák a folytatást.
 2. Olvasd el a `page WIKI.md`, `page index.md` oldalakat, és ha létezik, az `overview.md`-t.
 3. `queue --limit 10`. Ebben a sorrendben haladj: elöl vannak a félbehagyottak, a legfrissebb zárójelentések és laborok.
 4. Forrásonként, egyesével:

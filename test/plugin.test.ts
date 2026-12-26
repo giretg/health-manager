@@ -141,3 +141,23 @@ test('csatolt mappa: ha a törlés tiltott, az írás és a visszavonás akkor i
   assert.equal(await st.exists('a.md'), false)
   assert.equal(readdirSync(path.join(root, '.healthwiki/kuka')).length, 1)
 })
+
+test('sérült PDF és nem támogatott fájl nem akasztja meg az utat, a hibakimenet üres marad', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'exai-serult-'))
+  const motor = (...args: string[]) => JSON.parse(execFileSync(process.execPath, [MOTOR, '--dir', root, ...args], { encoding: 'utf8' }))
+  motor('init')
+  const doc = await PDFDocument.create()
+  doc.addPage().drawText('Laboratorium', { x: 50, y: 500 })
+  const raw = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1')
+  // hibás kereszthivatkozási tábla: a PDF-olvasó helyreállítja, de figyelmeztet
+  await fs.writeFile(path.join(root, 'Bedobo/javithato.pdf'), raw.replace(/\nxref\n/, '\nxxxx\n').replace(/startxref\s+\d+/, 'startxref\n9'), 'latin1')
+  await fs.writeFile(path.join(root, 'Bedobo/rossz.pdf'), 'nem pdf')
+  await fs.writeFile(path.join(root, 'Bedobo/tabla.xlsx'), 'x')
+  const run1 = spawnSync(process.execPath, [MOTOR, '--dir', root, 'import'], { encoding: 'utf8' })
+  assert.equal(run1.stderr, '')
+  const imp = JSON.parse(run1.stdout)
+  assert.equal(imp.imported, 1)
+  assert.equal(imp.skipped.length, 2)
+  assert.equal(imp.status.documents.waitingInDropFolder, 0)
+  assert.deepEqual(readdirSync(path.join(root, 'Bedobo/nem-olvashato')).sort(), ['rossz.pdf', 'tabla.xlsx'])
+})

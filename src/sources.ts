@@ -17,6 +17,8 @@ export type ImportItem = {
   read: () => Promise<Buffer>
   /** Sikeres betöltés (vagy duplikátum) után: pl. a Bedobóból a betoltve/ alá helyezés. */
   done?: () => Promise<void>
+  /** Ha nem tölthető be: a Bedobóból a nem-olvashato/ alá kerül, hogy ne számítson várakozónak. */
+  failed?: () => Promise<void>
 }
 
 export type ImportResult = {
@@ -30,18 +32,20 @@ export function kindOf(name: string): SourceKind | null {
   return PDF.has(ext) ? 'pdf' : TEXT.has(ext) ? 'text' : IMAGE.has(ext) ? 'image' : null
 }
 
-/** A tár Bedobó mappájának fájljai; betöltés után a Bedobo/betoltve alá kerülnek. */
+/** A tár Bedobó mappájának fájljai; betöltés után a betoltve/, hiba esetén a nem-olvashato/ almappába kerülnek. */
 export async function dropItems(vault: Vault): Promise<ImportItem[]> {
   const st = vault.storage
-  const keys = (await listRecursive(st, DIRS.drop)).filter((k) => !k.startsWith(`${DIRS.dropDone}/`) && !path.basename(k).startsWith('.'))
+  const keys = (await listRecursive(st, DIRS.drop)).filter((k) => ![DIRS.dropDone, DIRS.dropFailed].some((d) => k.startsWith(`${d}/`)) && !path.basename(k).startsWith('.'))
+  const moveTo = async (key: string, dir: string) => {
+    let target = `${dir}/${path.basename(key)}`
+    if (await st.exists(target)) target = `${dir}/${Date.now()}-${path.basename(key)}`
+    await st.move(key, target)
+  }
   return keys.map((key) => ({
     name: path.basename(key),
     read: async () => (await st.readBytes(key)) ?? Buffer.alloc(0),
-    done: async () => {
-      let target = `${DIRS.dropDone}/${path.basename(key)}`
-      if (await st.exists(target)) target = `${DIRS.dropDone}/${Date.now()}-${path.basename(key)}`
-      await st.move(key, target)
-    },
+    done: () => moveTo(key, DIRS.dropDone),
+    failed: () => moveTo(key, DIRS.dropFailed),
   }))
 }
 
@@ -63,12 +67,16 @@ export async function localItems(inputs: string[]): Promise<ImportItem[]> {
 export async function importSources(vault: Vault, items: ImportItem[]): Promise<ImportResult> {
   const result: ImportResult = { imported: [], duplicates: [], skipped: [] }
   const list = await vault.sources()
+  const skip = async (item: ImportItem, reason: string) => {
+    result.skipped.push({ fileName: item.name, reason })
+    await item.failed?.()
+  }
   for (const item of items) {
     const fileName = item.name
     const kind = kindOf(fileName)
-    if (!kind) { result.skipped.push({ fileName, reason: 'nem támogatott fájltípus (PDF, kép, txt, md)' }); continue }
+    if (!kind) { await skip(item, 'nem támogatott fájltípus (PDF, kép, txt, md)'); continue }
     const bytes = await item.read()
-    if (bytes.length > MAX_FILE_BYTES) { result.skipped.push({ fileName, reason: 'túl nagy fájl (max. 40 MB)' }); continue }
+    if (bytes.length > MAX_FILE_BYTES) { await skip(item, 'túl nagy fájl (max. 40 MB)'); continue }
     const sha256 = crypto.createHash('sha256').update(bytes).digest('hex')
     const dup = list.find((s) => s.sha256 === sha256)
     if (dup) { result.duplicates.push({ fileName, id: dup.id }); await item.done?.(); continue }
@@ -77,7 +85,7 @@ export async function importSources(vault: Vault, items: ImportItem[]): Promise<
     try {
       pages = await extractPages(kind, bytes)
     } catch (err) {
-      result.skipped.push({ fileName, reason: `nem olvasható: ${(err as Error).message}` })
+      await skip(item, `nem olvasható: ${(err as Error).message}`)
       continue
     }
     const storedAs = `${id}-${safeName(fileName)}`
@@ -119,7 +127,8 @@ export async function addNote(vault: Vault, text: string, occasion: string): Pro
 export async function extractPages(kind: SourceKind, bytes: Buffer): Promise<string[]> {
   if (kind === 'text') return [bytes.toString('utf8')]
   if (kind === 'image') return ['']
-  const pdf = await getDocumentProxy(new Uint8Array(bytes))
+  // Csak a hibákat írja ki: a javítható PDF-ek figyelmeztetései a stderr-en hibának látszanának.
+  const pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 })
   const { text } = await extractText(pdf, { mergePages: false })
   return (Array.isArray(text) ? text : [text]).map((t) => t.replace(/[ \t]+\n/g, '\n').trim())
 }
