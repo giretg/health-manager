@@ -49,7 +49,7 @@ test('a skillek neve egyezik a mappájukkal, és csak létező parancsra, skillr
     const md = readFileSync(path.join(PLUGIN, 'skills', s, 'SKILL.md'), 'utf8')
     assert.match(md, new RegExp(`^---\\nname: ${s}\\ndescription: .{40,1024}\\n---`), s)
     for (const [, ref] of md.matchAll(/`([a-z-]+)` skill/g)) assert.ok(skills.includes(ref), `${s} → ${ref}`)
-    for (const [, cmd] of md.matchAll(/`(status|init|candidates|import|queue|read|page|write|note|interview|interview-save|measurements|search|lint|changes|revert|reprocess|export)\b/g)) assert.match(help, new RegExp(`^  ${cmd}\\b`, 'm'), `${s}: ${cmd}`)
+    for (const [, cmd] of md.matchAll(/`(status|init|candidates|import|queue|read|page|write|note|interview|interview-save|measurements|search|lint|changes|revert|reprocess|export|viewer|viewer-settings)\b/g)) assert.match(help, new RegExp(`^  ${cmd}\\b`, 'm'), `${s}: ${cmd}`)
     for (const [, link] of md.matchAll(/\]\((references\/[^)]+)\)/g)) assert.ok(existsSync(path.join(PLUGIN, 'skills', s, link)), link)
   }
 })
@@ -160,4 +160,41 @@ test('sérült PDF és nem támogatott fájl nem akasztja meg az utat, a hibakim
   assert.equal(imp.skipped.length, 2)
   assert.equal(imp.status.documents.waitingInDropFolder, 0)
   assert.deepEqual(readdirSync(path.join(root, 'Bedobo/nem-olvashato')).sort(), ['rossz.pdf', 'tabla.xlsx'])
+})
+
+test('wiki nézegető: önálló oldal, a leletből jövő kód nem fut, az artifact változat nem árul el azonosítót', async () => {
+  dir = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'exai-nezo-')), 'wiki')
+  run(['init'])
+  await fs.writeFile(path.join(dir, 'Bedobo/Minta_Bela_labor.txt'), 'Minta Béla TAJ: 000 000 000 Glükóz 6,9')
+  run(['import'])
+  const [src] = run(['sources']).json()
+  const sources = [{ id: src.id, page: 1 }]
+  const body = 'MINTA  Béla, TAJ: 000 000 000\n\n<script>alert(1)</script> <img src=x onerror=alert(1)> [x](javascript:alert(1)) ![k](https://pelda.hu/k.png)\n\n[[labs/glukoz.md]] [[labs/nincs.md]] [[labs/glukoz.md|cukor]] $& </script>'
+  const w = run(['write'], { logEntry: 'x', sourceId: src.id, final: true, pages: [
+    { path: 'sources/a.md', type: 'source', source_date: '2025-11-03', title: 'Labor, Minta Béla', summary: 's', body, sources },
+    { path: 'labs/glukoz.md', type: 'lab', title: 'Glükóz', summary: 's', body: '| dátum | érték | egység | ref. |\n|---|---|---|---|\n| 2025-11-03 | 6,9 | mmol/l | 3,9-6,1 |', sources },
+  ] })
+  assert.equal(w.code, 0, w.err)
+  assert.equal(run(['status']).json().viewer.upToDate, false)
+
+  const read = (f: string) => {
+    const html = readFileSync(path.join(dir, 'exports', f), 'utf8')
+    assert.doesNotMatch(html, /(?:src|href)="https?:|@import|__ADAT__/, 'semmit nem tölt be kívülről')
+    return { html, data: JSON.parse(/<script type="application\/json" id="adat">(.*?)<\/script>/s.exec(html)![1]) }
+  }
+  assert.equal(run(['viewer']).json().artifact, 'még nem kérdeztük meg')
+  assert.equal(existsSync(path.join(dir, 'exports/wiki-nezegeto-artifact.html')), false, 'döntés nélkül nem készül artifact')
+  const local = read('wiki-nezegeto.html').data
+  const page = local.pages.find((p: { id: string }) => p.id === 'sources--a')
+  assert.doesNotMatch(page.html, /<(script|img)|href="javascript/)
+  assert.match(page.html, /<a href="#labs--glukoz">Glükóz<\/a> labs\/nincs <a href="#labs--glukoz">cukor<\/a> \$&amp;/)
+  assert.deepEqual(local.pages.find((p: { id: string }) => p.id === 'labs--glukoz').back, ['sources--a'])
+  assert.ok(existsSync(path.join(dir, 'exports', decodeURIComponent(local.sources[src.id].file))), 'az eredeti lelet megnyitható')
+  assert.equal(run(['status']).json().viewer.upToDate, true)
+
+  assert.match(run(['viewer-settings'], { artifact: true }).err, /kitakarni/)
+  assert.equal(run(['viewer-settings'], { artifact: true, hide: ['Minta Béla'] }).code, 0)
+  assert.equal(run(['viewer-settings'], { url: 'https://claude.ai/artifact/x' }).json().artifact, true)
+  assert.equal(run(['viewer']).json().artifact.url, 'https://claude.ai/artifact/x')
+  assert.doesNotMatch(read('wiki-nezegeto-artifact.html').html, /Minta\s+Béla|Minta_Bela|000 000 000/i)
 })

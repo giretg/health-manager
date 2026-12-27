@@ -29,4 +29,6 @@ Ha a felhasználó azt kérte, hogy menj végig, akkor az adag végén kérdés 
 
 Röviden: mennyi készült el, mennyi van hátra, mi a két-három legfontosabb dolog, ami kiderült, és van-e kérdésed. Ha egy érték sürgős orvosi figyelmet igényel, az álljon legelöl.
 
+Ha elfogyott a várakozó lelet, készítsd el vagy frissítsd a wiki nézegetőt (`nezegeto` skill), és add oda a felhasználónak.
+
 Ha a `status` szerint már az interjú következik, ajánld fel (`interju` skill) akkor is, ha maradt még lelet: a többi közben vagy utána is elkészülhet.

@@ -397,6 +397,6 @@ h1{font-size:22px}h2{font-size:17px;margin-top:20px}footer{margin-top:28px;font-
   return { path: key, link: await vault.storage.linkFor(key) }
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 }

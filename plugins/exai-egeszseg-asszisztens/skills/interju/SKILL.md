@@ -35,7 +35,8 @@ A mentést ne kommentáld, menj tovább a következő kérdésre.
 
 1. Frissítsd az `overview.md`-t: kiről van szó, aktív betegségek, gyógyszerek, allergiák, tartós eltérések, családi kockázatok, életmód, célok.
 2. Olvasd vissza röviden, és kérdezd meg, mi nem pontos. A javítást `note` paranccsal rögzítsd, és írd át.
-3. Ne üres mezővel búcsúzz: tegyél három személyes javaslatot, amelyek az ő leleteiből és céljaiból következnek, például egy tartósan emelkedő érték megbeszélése, felkészítő a közelgő vizitre, életmódprogram, dashboard. Kérdezd meg, melyikkel kezdjétek.
+3. Készítsd el vagy frissítsd a wiki nézegetőt (`nezegeto` skill), hogy lássa, mi állt össze róla.
+4. Ne üres mezővel búcsúzz: tegyél három személyes javaslatot, amelyek az ő leleteiből és céljaiból következnek, például egy tartósan emelkedő érték megbeszélése, felkészítő a közelgő vizitre, életmódprogram, dashboard. Kérdezd meg, melyikkel kezdjétek.
 
 ## Frissítő interjú
 

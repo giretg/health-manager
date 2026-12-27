@@ -5,7 +5,9 @@ import { Vault, UserError, DIRS } from './vault.js'
 import { FolderStorage } from './storage.js'
 import { addNote, dropItems, importSources, localItems } from './sources.js'
 import { exportHtml, lint, listChanges, readPage, regenerate, revert, search, writePages, type WriteInput } from './wiki.js'
-import { findCandidates, interview, measurements, queue, saveInterview, status, type TopicStatus } from './journey.js'
+import { findCandidates, interview, queue, saveInterview, status, type TopicStatus } from './journey.js'
+import { measurements } from './measurements.js'
+import { buildViewer, saveViewerSettings, type ViewerSettings } from './viewer.js'
 import { VERSION } from './version.js'
 
 /**
@@ -32,7 +34,9 @@ const HELP = `motor.mjs ${VERSION} --dir <wiki mappa> <parancs>
   changes [--limit n]              változásnapló
   revert <sorszám> --reason <szöveg>
   reprocess <forrás-id> --reason <szöveg>
-  export <oldal...> --title <cím>  nyomtatható HTML`
+  export <oldal...> --title <cím>  nyomtatható HTML
+  viewer                           böngészhető wiki nézegető egyetlen HTML-fájlban (exports/)
+  viewer-settings                  a felhasználó döntése az artifactról (JSON: artifact, hide, url)`
 
 const MAX_CHARS = 40_000
 const print = (v: unknown) => process.stdout.write((typeof v === 'string' ? v : JSON.stringify(v, null, 1)) + '\n')
@@ -114,6 +118,8 @@ async function main() {
       need(0, 'oldal')
       return print(await exportHtml(vault, args, o.title ?? 'Összefoglaló'))
     }
+    case 'viewer': return print(await buildViewer(vault))
+    case 'viewer-settings': return print(await saveViewerSettings(vault, input<ViewerSettings>()))
     default: throw new UserError(`Ismeretlen parancs: ${cmd}\n${HELP}`)
   }
 }

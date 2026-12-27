@@ -15,3 +15,4 @@ Előbb töltsd be az `alap` skillt és az `iras.md` leírását.
 2. Javítsd, ami egyértelmű: hibás hivatkozás, rendezetlen labortábla, hiányzó dátum, kétszer szereplő paraméter vagy gyógyszer.
 3. Ellentmondásnál és ⚠️ jelölésnél ne dönts a felhasználó helyett, kérdezd meg, egyszerre egyet.
 4. Futtasd újra a `lint` parancsot, és foglald össze két-három mondatban, mi javult és mi maradt nyitva.
+5. Ha már van wiki nézegető, frissítsd (`nezegeto` skill).

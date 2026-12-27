@@ -28,19 +28,20 @@ A készítőknek nincs szervere, és nem kapnak meg semmilyen adatot. A leletek 
 | Kérdezés telefonról, bekapcsolt géppel | Igen, ha a gépen nyitva van a Claude | Igen |
 | Kérdezés telefonról, kikapcsolt géppel | Nem | Igen, a Claude Google Drive connectorával, csak olvasva |
 
-A mellékelt program (`motor.mjs`) nem használ hálózatot. Amit a Claude a munka során elolvas, azt az Anthropic a saját Claude-fiókod beállításai szerint kezeli. Ha artifactként kérsz dashboardot, az a Claude-fiókodba kerül, alapból csak te látod.
+A mellékelt program (`motor.mjs`) nem használ hálózatot. Amit a Claude a munka során elolvas, azt az Anthropic a saját Claude-fiókod beállításai szerint kezeli. Ha artifactként kérsz dashboardot vagy wiki nézegetőt, az a Claude-fiókodba kerül, alapból csak te látod.
 
 ## Hogyan működik
 
-- `plugins/exai-egeszseg-asszisztens/skills/`: az asszisztens tudása arról, hogyan dolgozzon (indítás, feldolgozás, interjú, kérdezés, orvosi felkészítő, életmódprogram, dashboard, karbantartás).
+- `plugins/exai-egeszseg-asszisztens/skills/`: az asszisztens tudása arról, hogyan dolgozzon (indítás, feldolgozás, interjú, kérdezés, orvosi felkészítő, életmódprogram, dashboard, wiki nézegető, karbantartás).
 - `skills/alap/scripts/motor.mjs`: a tudásbázis motorja, a `src/` könyvtárból fordítva. Forrás nélküli állítást nem enged be, minden változást verzióz, és bármelyik visszavonható.
+- `src/viewer.html`: a wiki nézegető sablonja (a teljes kinézet itt van), a fordítás a motorba építi. A `viewer` parancs ebből készít egyetlen, önálló HTML-oldalt.
 
 ```
 EXAI Egeszseg asszisztens/
   Bedobo/        ide is tehetsz új leletet
   sources/       az eredeti fájlok, változatlanul
   wiki/          a tudásbázis Markdownban, tartalomjegyzékkel és változásnaplóval
-  exports/       nyomtatható összefoglalók
+  exports/       nyomtatható összefoglalók, wiki nézegető
   .healthwiki/   nyilvántartás, kinyert szöveg, korábbi verziók, az interjú állapota
 ```
 

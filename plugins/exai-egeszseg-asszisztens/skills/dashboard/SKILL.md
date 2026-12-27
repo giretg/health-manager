@@ -7,6 +7,8 @@ description: Áttekintő egészség-dashboard készítése vagy frissítése (la
 
 Előbb töltsd be az `alap` skillt.
 
+Ha a felhasználó nem kiemelt áttekintőt kér, hanem az egész tudásbázist szeretné böngészni, a `nezegeto` skill kell.
+
 **Első alkalommal, mielőtt elkészíted, kérdezd meg.** Az artifact a felhasználó Claude-fiókjába kerül, tehát a benne lévő értékek már nem csak a tudásbázis mappájában lesznek meg. Alapból csak ő látja. Két lehetőség: privát artifact, vagy a gépére mentett oldal ugyanezzel a tartalommal. A választ `note` paranccsal rögzítsd, és legközelebb ne kérdezd újra.
 
 1. Adatok: `measurements` (idősorok), `overview.md`, `medications/`, `profile/celok.md`, élő program az `analyses/` alatt. Számot csak innen vegyél, ne emlékezetből.
