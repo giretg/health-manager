@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { Marked } from 'marked'
-import { DIRS, UserError, type SourceEntry, type Vault } from './vault.js'
+import { DIRS, UserError, type SourceEntry, type Vault, type WikiPage } from './vault.js'
 import { escapeHtml } from './wiki.js'
 import { measurements } from './measurements.js'
 
@@ -32,8 +32,10 @@ export async function saveViewerSettings(vault: Vault, input: Pick<ViewerSetting
   if (input.artifact !== undefined && typeof input.artifact !== 'boolean') throw new UserError('Az artifact true vagy false lehet.')
   if (input.url !== undefined && !/^https:\/\//.test(input.url)) throw new UserError('Az url https:// címmel kezdődjön.')
   if (input.hide !== undefined && !(Array.isArray(input.hide) && input.hide.every((h) => typeof h === 'string'))) throw new UserError('A hide szövegek listája legyen.')
-  const next = { ...(await settings(vault)), ...Object.fromEntries((['artifact', 'url', 'hide'] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]])) }
+  const next: ViewerSettings = { ...(await settings(vault)), ...Object.fromEntries((['artifact', 'url', 'hide'] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]])) }
   if (next.artifact && !next.hide?.some((h) => h.trim())) throw new UserError('Artifacthoz add meg a hide mezőben, mit kell kitakarni: a felhasználó neve, ahogy a leleteken szerepel, és a lakcíme.')
+  // más tartalmú artifact kell: a korábban elkészített már nem friss
+  if (input.artifact !== undefined || input.hide !== undefined) delete next.builtSeq
   await vault.storage.writeText(SETTINGS, JSON.stringify(next, null, 2) + '\n')
   return next
 }
@@ -49,7 +51,25 @@ export async function viewerStatus(vault: Vault) {
 export const slug = (p: string) => p.replace(/\.md$/, '').replace(/\//g, '--')
 
 const LINK = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/
-const TAJ = /(TAJ[^\d\n]{0,25})\d{3}[ .-]?\d{3}[ .-]?\d{3}(?!\d)/gi
+// A címke és a szám közé sortörés, táblázatcella vagy a TAJ feloldása is kerülhet.
+const TAJ = /\bTAJ\D{0,80}?(\d{3})[\s.-]?(\d{3})[\s.-]?(\d{3})(?!\d)/gi
+
+const literal = (s: string) => s.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')
+
+/** Ami az artifactból kimarad: a fájlnevek (gyakran név van bennük), a bárhol megtalált TAJ-számok és a felhasználó által megadott szövegek. */
+async function redactions(vault: Vault, sources: SourceEntry[], pages: WikiPage[], hide: string[]): Promise<RegExp[]> {
+  const names = sources.filter((s) => s.kind !== 'human_note').flatMap((s) => [s.fileName, s.storedAs].flatMap((f) => {
+    const stem = f.replace(/\.[^.]+$/, '')
+    // kiterjesztés nélkül csak az egyedi név: a „labor” vagy egy puszta dátum a szövegben is előfordul
+    return stem.length >= 8 && /[_\d]/.test(stem) && /\p{L}{3}/u.test(stem) ? [f, stem] : [f]
+  }))
+  const tajs = new Set<string>()
+  const texts = [...pages.map((p) => `${p.fm.title}\n${p.fm.summary}\n${p.body}`)]
+  for (const s of sources) texts.push((await vault.sourceText(s.id)).join('\n'))
+  for (const t of texts) for (const [, a, b, c] of t.matchAll(TAJ)) tajs.add(`(?<!\\d)${a}[\\s.-]?${b}[\\s.-]?${c}(?!\\d)`)
+  const strings = [...new Set([...names, ...hide.map((h) => h.trim())])].filter((h) => h.length > 1).sort((a, b) => b.length - a.length)
+  return [...tajs, ...strings.map(literal)].map((re) => new RegExp(re, 'giu'))
+}
 
 /** Markdown → HTML. A leletből származó szöveg nem megbízható: nyers HTML, kép és nem webes hivatkozás nem jut át. */
 function renderer(titles: Map<string, string>) {
@@ -92,9 +112,8 @@ export async function buildViewer(vault: Vault, now = new Date()) {
 async function render(vault: Vault, opts: { artifact?: boolean; hide?: string[] }, now: Date) {
   const pages = await vault.listPages()
   const sources = await vault.sources()
-  const hide = (opts.hide ?? []).map((h) => h.trim()).filter((h) => h.length > 1)
-    .map((h) => new RegExp(h.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'giu'))
-  const clean = (s: string) => hide.reduce((t, re) => t.replace(re, '•••'), opts.artifact ? s.replace(TAJ, '$1•••') : s)
+  const hidden = opts.artifact ? await redactions(vault, sources, pages, opts.hide ?? []) : []
+  const clean = (s: string) => hidden.reduce((t, re) => t.replace(re, '•••'), s)
 
   const titles = new Map(pages.map((p) => [p.path, clean(String(p.fm.title ?? p.path))]))
   const md = renderer(titles)

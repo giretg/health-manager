@@ -169,7 +169,7 @@ test('wiki nézegető: önálló oldal, a leletből jövő kód nem fut, az arti
   run(['import'])
   const [src] = run(['sources']).json()
   const sources = [{ id: src.id, page: 1 }]
-  const body = 'MINTA  Béla, TAJ: 000 000 000\n\n<script>alert(1)</script> <img src=x onerror=alert(1)> [x](javascript:alert(1)) ![k](https://pelda.hu/k.png)\n\n[[labs/glukoz.md]] [[labs/nincs.md]] [[labs/glukoz.md|cukor]] $& </script>'
+  const body = 'MINTA  Béla, TAJ:\n000 000 000\n\nAzonosító: 000-000-000, fájl: Minta_Bela_labor.txt (minta_bela_labor)\n\n<script>alert(1)</script> <img src=x onerror=alert(1)> [x](javascript:alert(1)) ![k](https://pelda.hu/k.png)\n\n[[labs/glukoz.md]] [[labs/nincs.md]] [[labs/glukoz.md|cukor]] $& </script>'
   const w = run(['write'], { logEntry: 'x', sourceId: src.id, final: true, pages: [
     { path: 'sources/a.md', type: 'source', source_date: '2025-11-03', title: 'Labor, Minta Béla', summary: 's', body, sources },
     { path: 'labs/glukoz.md', type: 'lab', title: 'Glükóz', summary: 's', body: '| dátum | érték | egység | ref. |\n|---|---|---|---|\n| 2025-11-03 | 6,9 | mmol/l | 3,9-6,1 |', sources },
@@ -194,7 +194,10 @@ test('wiki nézegető: önálló oldal, a leletből jövő kód nem fut, az arti
 
   assert.match(run(['viewer-settings'], { artifact: true }).err, /kitakarni/)
   assert.equal(run(['viewer-settings'], { artifact: true, hide: ['Minta Béla'] }).code, 0)
+  assert.equal(run(['status']).json().viewer.upToDate, false, 'a takarás változása után újra kell készíteni')
   assert.equal(run(['viewer-settings'], { url: 'https://claude.ai/artifact/x' }).json().artifact, true)
   assert.equal(run(['viewer']).json().artifact.url, 'https://claude.ai/artifact/x')
-  assert.doesNotMatch(read('wiki-nezegeto-artifact.html').html, /Minta\s+Béla|Minta_Bela|000 000 000/i)
+  assert.doesNotMatch(read('wiki-nezegeto-artifact.html').html, /Minta\s+Béla|Minta_Bela|000[\s-]?000[\s-]?000/i)
+  assert.equal(run(['viewer-settings'], { url: 'https://claude.ai/artifact/y' }).code, 0)
+  assert.equal(run(['status']).json().viewer.upToDate, true, 'a cím mentése nem teszi elavulttá')
 })
