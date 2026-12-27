@@ -49,7 +49,7 @@ test('a skillek neve egyezik a mappájukkal, és csak létező parancsra, skillr
     const md = readFileSync(path.join(PLUGIN, 'skills', s, 'SKILL.md'), 'utf8')
     assert.match(md, new RegExp(`^---\\nname: ${s}\\ndescription: .{40,1024}\\n---`), s)
     for (const [, ref] of md.matchAll(/`([a-z-]+)` skill/g)) assert.ok(skills.includes(ref), `${s} → ${ref}`)
-    for (const [, cmd] of md.matchAll(/`(status|init|candidates|import|queue|read|page|write|note|interview|interview-save|measurements|search|lint|changes|revert|reprocess|export|viewer|viewer-settings)\b/g)) assert.match(help, new RegExp(`^  ${cmd}\\b`, 'm'), `${s}: ${cmd}`)
+    for (const [, cmd] of md.matchAll(/`(status|init|candidates|import|queue|read|page|write|move|note|interview|interview-save|measurements|search|lint|changes|revert|reprocess|export|viewer|viewer-settings)\b/g)) assert.match(help, new RegExp(`^  ${cmd}\\b`, 'm'), `${s}: ${cmd}`)
     for (const [, link] of md.matchAll(/\]\((references\/[^)]+)\)/g)) assert.ok(existsSync(path.join(PLUGIN, 'skills', s, link)), link)
   }
 })
@@ -205,4 +205,36 @@ test('wiki nézegető: önálló oldal, a leletből jövő kód nem fut, az arti
   assert.doesNotMatch(read('wiki-nezegeto-artifact.html').html, /Minta\s+Béla|Minta_Bela|000[\s-]?000[\s-]?000/i)
   assert.equal(run(['viewer-settings'], { url: 'https://claude.ai/artifact/y' }).code, 0)
   assert.equal(run(['status']).json().viewer.upToDate, true, 'a cím mentése nem teszi elavulttá')
+})
+
+test('áthelyezés: a hivatkozások követik, visszavonható, hibánál semmi sem változik', async () => {
+  dir = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'exai-move-')), 'wiki')
+  run(['init'])
+  await fs.writeFile(path.join(dir, 'Bedobo/lelet.txt'), 'LDL 3,2')
+  run(['import'])
+  const [src] = run(['sources']).json()
+  const page = (p: string, body: string) => ({ path: p, type: 'lab', title: p, summary: 's', body, sources: [{ id: src.id, page: 1 }] })
+  run(['write'], { logEntry: 'x', sourceId: src.id, final: true, pages: [page('labs/ldl.md', 'Lásd [[labs/hdl.md]] és [[labs/ldl.md]]'), page('labs/hdl.md', '| 2025-01-01 | 1,2 | mmol/l | > 1,0 |'), page('conditions/a.md', '[[labs/ldl.md#Mérések]] [[labs/ldl.md|LDL]] [[labs/ldl-regi.md]]')] })
+  const before = run(['page', 'conditions/a.md']).out
+
+  for (const [moves, re] of [
+    [[{ from: 'labs/ldl.md', to: 'labs/v/ldl.md' }, { from: 'labs/nincs.md', to: 'labs/v/x.md' }], /nincs ilyen oldal/],
+    [[{ from: 'labs/ldl.md', to: 'labs/hdl.md' }], /foglalt/],
+    [[{ from: 'labs/ldl.md', to: 'conditions/ldl.md' }], /csak a labs/],
+    [[{ from: 'labs/ldl.md', to: '../ldl.md' }], /érvénytelen/],
+  ] as const) assert.match(run(['move'], { moves, logEntry: 'x' }).err, re)
+  assert.equal(run(['page', 'conditions/a.md']).out, before)
+
+  const m = run(['move'], { moves: [{ from: 'labs/ldl.md', to: 'labs/verzsirok/ldl.md' }, { from: 'labs/hdl.md', to: 'labs/verzsirok/hdl.md' }], logEntry: 'Vérzsírok' }).json()
+  assert.deepEqual(m.linksUpdated, ['conditions/a.md'])
+  assert.match(run(['page', 'conditions/a.md']).out, /\[\[labs\/verzsirok\/ldl.md#Mérések\]\] \[\[labs\/verzsirok\/ldl.md\|LDL\]\] \[\[labs\/ldl-regi.md\]\]/)
+  assert.match(run(['page', 'labs/verzsirok/ldl.md']).out, /\[\[labs\/verzsirok\/hdl.md\]\] és \[\[labs\/verzsirok\/ldl.md\]\]/)
+  assert.equal(run(['page', 'labs/ldl.md']).code, 1)
+  assert.equal(run(['measurements']).json()[0].path, 'labs/verzsirok/hdl.md')
+  assert.deepEqual(run(['sources']).json()[0].pagesWritten, ['labs/verzsirok/ldl.md', 'labs/verzsirok/hdl.md', 'conditions/a.md'])
+
+  for (const c of [...m.moved].reverse()) assert.equal(run(['revert', String(c.seq), '--reason', 'mégse']).code, 0)
+  assert.match(run(['page', 'conditions/a.md']).out, /\[\[labs\/ldl.md#Mérések\]\] \[\[labs\/ldl.md\|LDL\]\]/)
+  assert.match(run(['page', 'labs/ldl.md']).out, /Lásd \[\[labs\/hdl.md\]\] és \[\[labs\/ldl.md\]\]/)
+  assert.equal(run(['page', 'labs/verzsirok/ldl.md']).code, 1)
 })

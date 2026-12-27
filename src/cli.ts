@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util'
 import { Vault, UserError, DIRS } from './vault.js'
 import { FolderStorage } from './storage.js'
 import { addNote, dropItems, importSources, localItems } from './sources.js'
-import { exportHtml, lint, listChanges, readPage, regenerate, revert, search, writePages, type WriteInput } from './wiki.js'
+import { exportHtml, lint, listChanges, movePages, readPage, regenerate, revert, search, writePages, type MoveInput, type WriteInput } from './wiki.js'
 import { findCandidates, interview, queue, saveInterview, status, type TopicStatus } from './journey.js'
 import { measurements } from './measurements.js'
 import { buildViewer, saveViewerSettings, type ViewerSettings } from './viewer.js'
@@ -25,6 +25,7 @@ const HELP = `motor.mjs ${VERSION} --dir <wiki mappa> <parancs>
   sources [--status s]             források listája
   page <útvonal> [--version n]     wikioldal olvasása
   write                            wikioldalak írása (JSON a stdin-en vagy --input fájlban)
+  move                             oldalak áthelyezése, a hivatkozásokkal együtt (JSON: moves: [{from, to}], logEntry)
   note                             a felhasználó által mondott tény rögzítése (JSON: text, occasion)
   interview                        az intake interjú témakörei és állapota
   interview-save                   egy témakör mentése (JSON: topic, status, answers)
@@ -97,6 +98,10 @@ async function main() {
     case 'sources': return print((await vault.sources()).filter((s) => !o.status || s.status === o.status).map(({ sha256: _h, ...s }) => s))
     case 'page': return print(await readPage(vault, need(0, 'útvonal'), int(o.version, 'version')))
     case 'write': return print(await writePages(vault, input<WriteInput>()))
+    case 'move': {
+      const { moved, linksUpdated } = await movePages(vault, input<MoveInput>())
+      return print({ moved: moved.map((c) => ({ seq: c.seq, from: c.movedFrom, to: c.path })), linksUpdated })
+    }
     case 'note': {
       const n = input<{ text: string; occasion: string }>()
       if (!n.text?.trim() || !n.occasion?.trim()) throw new UserError('A note bemenete: {"text": "...", "occasion": "..."}')

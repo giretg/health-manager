@@ -29,7 +29,7 @@ A tudásbázist kizárólag a mellékelt motorral írd: `scripts/motor.mjs`, enn
 - **Helyi munkamenetben** futtasd közvetlenül: `node "<skill mappa>/scripts/motor.mjs" --dir "<tudásbázis>" status`
 - **A gépen, csatolt mappával** a motornak a tudásbázisban kell lennie, mert a másik oldalon futó parancs nem látja a plugint. Munka elején nézd meg: `node "<tudásbázis>/.healthwiki/motor.mjs" version`. Ha hiányzik, vagy más a verziója, mint a mellékeltnek, másold oda a mellékeltet `.healthwiki/motor.mjs` néven. Utána onnan futtasd.
 - A parancsokat egymás után futtasd, ne párhuzamosan, és részfeladatot se adj ki úgy, hogy többen írjanak egyszerre.
-- JSON-t váró parancsnál (`write`, `note`, `interview-save`) a bemenetet a stdin-en add át idézőjeles heredockal (`<<'JSON'`), így az idézőjelek és az ékezetek épek maradnak.
+- JSON-t váró parancsnál (`write`, `move`, `note`, `interview-save`) a bemenetet a stdin-en add át idézőjeles heredockal (`<<'JSON'`), így az idézőjelek és az ékezetek épek maradnak.
 - Ha nincs Node, ne írj kézzel a tudásbázisba. Mondd meg a felhasználónak, hogy ebben a környezetben csak olvasni tudsz.
 
 A parancsok listája a `--help`. A munkát mindig a `status` paranccsal kezdd: megmondja, hol tart a felhasználó és mi a következő lépés. Az írás formátuma: [references/iras.md](references/iras.md). Olvasd el, mielőtt először írsz.

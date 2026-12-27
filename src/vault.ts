@@ -51,12 +51,14 @@ export type ChangeEntry = {
   seq: number
   at: string
   path: string
-  action: 'create' | 'update' | 'delete' | 'revert'
+  action: 'create' | 'update' | 'delete' | 'revert' | 'move'
   fromVersion: number | null
   toVersion: number | null
   sourceIds: string[]
   logEntry: string
   revertOf?: number
+  /** Áthelyezésnél az oldal korábbi útvonala. */
+  movedFrom?: string
 }
 
 export const GENERATED = new Set(['index.md', 'log.md', 'WIKI.md'])

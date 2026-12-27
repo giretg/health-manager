@@ -1,6 +1,6 @@
 ---
 name: karbantartas
-description: Az EXAI Egészség asszisztens tudásbázisának ellenőrzése és javítása. Használd, ha a felhasználó hibát talál a róla tárolt adatokban, vissza szeretne vonni egy változást, ellenőrzést kér, vagy nagyobb feldolgozás után.
+description: Az EXAI Egészség asszisztens tudásbázisának ellenőrzése, javítása és átrendezése. Használd, ha a felhasználó hibát talál a róla tárolt adatokban, vissza szeretne vonni egy változást, ellenőrzést vagy áttekinthetőbb, almappákba rendezett szerkezetet kér, vagy nagyobb feldolgozás után.
 ---
 
 # Karbantartás
@@ -16,3 +16,12 @@ Előbb töltsd be az `alap` skillt és az `iras.md` leírását.
 3. Ellentmondásnál és ⚠️ jelölésnél ne dönts a felhasználó helyett, kérdezd meg, egyszerre egyet.
 4. Futtasd újra a `lint` parancsot, és foglald össze két-három mondatban, mi javult és mi maradt nyitva.
 5. Ha már van wiki nézegető, frissítsd (`nezegeto` skill).
+
+**Átrendezés almappákba:** ha a felhasználó kéri, vagy egy mappában nagyjából 15-nél több oldal gyűlt össze, és témák szerint szétválnak.
+
+1. Nézd át az `index.md`-t, és készíts tervet: mely témák kapnak almappát, és mi kerül bele. Leletekhez (`sources/`) ne nyúlj, azokat a nézegető évek szerint csoportosítja.
+2. Mutasd meg a felhasználónak egyszerű szavakkal („a vérzsírok külön csoportba kerülnének”), és várd meg az igenét. Ha ő maga kérte pontosan ezt, nem kell újra kérdezni.
+3. `move`, egy témát egy hívással. Utána `write`: minden új almappának főoldal, vele egyező néven.
+4. `lint`: ne maradjon hibás hivatkozás vagy főoldal nélküli mappa. Végül frissítsd a nézegetőt (`nezegeto` skill).
+
+Ha nem tetszik neki, `changes`, majd oldalanként `revert`.

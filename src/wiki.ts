@@ -273,9 +273,67 @@ export async function listChanges(vault: Vault, opts: { since?: number; path?: s
   return all.slice(-(opts.limit ?? 50)).reverse()
 }
 
+export type MoveInput = { moves: { from: string; to: string }[]; logEntry: string }
+
+/** Ezekre rögzített útvonalon hivatkozik a motor vagy az interjú. */
+const fixedPath = (p: string) => p === 'overview.md' || p === 'timeline.md' || p.startsWith('profile/')
+const area = (p: string) => (/^(labs|sources)\//.exec(p)?.[1] ?? '')
+
+/** Oldalak áthelyezése: a rájuk mutató hivatkozások is átíródnak. Mindent vagy semmit, és oldalanként visszavonható. */
+export async function movePages(vault: Vault, input: MoveInput, revertOf?: number): Promise<{ moved: ChangeEntry[]; linksUpdated: string[] }> {
+  if (!Array.isArray(input.moves) || !input.moves.length) throw new UserError('A move bemenete: {"moves": [{"from": "...", "to": "..."}], "logEntry": "..."}')
+  if (!input.logEntry?.trim()) throw new UserError('A logEntry kötelező: egy mondat arról, miért kerül át.')
+  const pages = await vault.listPages()
+  const byPath = new Map(pages.map((p) => [p.path, p]))
+  const target = new Map<string, string>()
+  const errors: string[] = []
+  for (const { from, to } of input.moves) {
+    const why = !byPath.has(from) ? 'nincs ilyen oldal'
+      : typeof to !== 'string' || !PATH_RE.test(to) || GENERATED.has(to) ? `érvénytelen új útvonal: ${to}`
+        : byPath.has(to) || [...target.values()].includes(to) ? `a cél már foglalt: ${to}`
+          : target.has(from) ? 'kétszer szerepel'
+            : fixedPath(from) || fixedPath(to) ? 'az áttekintés, az idővonal és a profile/ oldalai nem helyezhetők át'
+              : area(from) !== area(to) ? 'laborérték csak a labs/, lelet csak a sources/ alatt lehet, más oda nem kerülhet'
+                : null
+    if (why) errors.push(`${from}: ${why}`)
+    else target.set(from, to)
+  }
+  if (errors.length) throw new UserError(`Semmi sem változott. Hibák:\n- ${errors.join('\n- ')}`)
+
+  const relink = (body: string) => body.replace(/\[\[([^\]|#]+)(?=[\]|#])/g, (m, t: string) => (target.has(t.trim()) ? `[[${target.get(t.trim())}` : m))
+  const history = await vault.changes()
+  const moved: ChangeEntry[] = []
+  const linksUpdated: string[] = []
+  for (const page of pages) {
+    const to = target.get(page.path)
+    const body = relink(page.body)
+    if (!to && body === page.body) continue
+    const path = to ?? page.path
+    // az új helyen korábban is lehetett oldal: annak a megőrzött verzióit nem írjuk felül
+    const version = Math.max(page.fm.version, ...history.filter((c) => c.path === path).flatMap((c) => [c.fromVersion ?? 0, c.toVersion ?? 0])) + 1
+    await vault.snapshot(page)
+    await vault.writePage({ path, body, fm: { ...page.fm, version } })
+    if (to) await vault.deletePage(page.path)
+    const entry = await vault.appendChange({
+      path, action: to ? 'move' : 'update', fromVersion: page.fm.version, toVersion: version, sourceIds: [...new Set(page.fm.sources.map((s) => s.id))],
+      logEntry: to ? `${input.logEntry.trim()} (${page.path} → ${to})` : `Hivatkozás követése áthelyezés után: ${input.logEntry.trim()}`,
+      ...(to ? { movedFrom: page.path } : {}), ...(to && revertOf ? { revertOf } : {}),
+    })
+    if (to) moved.push(entry)
+    else linksUpdated.push(path)
+  }
+  await vault.saveSources((await vault.sources()).map((s) => ({ ...s, pagesWritten: [...new Set(s.pagesWritten.map((p) => target.get(p) ?? p))] })))
+  await regenerate(vault)
+  return { moved, linksUpdated }
+}
+
 export async function revert(vault: Vault, seq: number, reason: string): Promise<ChangeEntry> {
   const change = (await vault.changes()).find((c) => c.seq === seq)
   if (!change) throw new UserError(`Nincs ${seq}. számú változás.`)
+  if (change.action === 'move') {
+    const back = await movePages(vault, { moves: [{ from: change.path, to: change.movedFrom! }], logEntry: `Visszavonás (#${seq}): ${reason}` }, seq)
+    return back.moved[0]
+  }
   const current = await vault.readPage(change.path)
   const currentVersion = current?.fm.version ?? null
   if (currentVersion !== change.toVersion) {
