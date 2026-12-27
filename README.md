@@ -34,7 +34,7 @@ A mellékelt program (`motor.mjs`) nem használ hálózatot. Amit a Claude a mun
 
 - `plugins/exai-egeszseg-asszisztens/skills/`: az asszisztens tudása arról, hogyan dolgozzon (indítás, feldolgozás, interjú, kérdezés, orvosi felkészítő, életmódprogram, dashboard, wiki nézegető, karbantartás).
 - `skills/alap/scripts/motor.mjs`: a tudásbázis motorja, a `src/` könyvtárból fordítva. Forrás nélküli állítást nem enged be, minden változást verzióz, és bármelyik visszavonható.
-- `src/viewer.html`: a wiki nézegető sablonja (a teljes kinézet itt van), a fordítás a motorba építi. A `viewer` parancs ebből készít egyetlen, önálló HTML-oldalt.
+- `src/viewer.html`: a wiki nézegető sablonja (a teljes kinézet itt van, a betűk a `src/viewer-fonts.css` fájlban), a fordítás a motorba építi. A `viewer` parancs ebből készít egyetlen, önálló HTML-oldalt.
 
 ```
 EXAI Egeszseg asszisztens/

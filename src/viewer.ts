@@ -10,7 +10,7 @@ import { measurements } from './measurements.js'
  * felhasználónál ugyanaz az oldal készül, és a tartalmat nem a modell írja újra.
  */
 declare const __VIEWER_TEMPLATE__: string | undefined
-const template = () => (typeof __VIEWER_TEMPLATE__ !== 'undefined' ? __VIEWER_TEMPLATE__ : readFileSync(new URL('./viewer.html', import.meta.url), 'utf8'))
+const template = () => (typeof __VIEWER_TEMPLATE__ !== 'undefined' ? __VIEWER_TEMPLATE__ : (['viewer.html', 'viewer-fonts.css'] as const).map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).reduce((html, css) => html.replace('/*__FONTS__*/', () => css)))
 
 /** A felhasználó döntése az artifactról. Itt marad meg, hogy a frissítéskor se kelljen újra kérdezni, és a takarás se vesszen el. */
 export type ViewerSettings = {
