@@ -39,6 +39,12 @@ JSON
 | `timeline.md` | timeline | Leletenként egy sor, évek szerint |
 | `overview.md` | overview | Aktív diagnózisok, tartós eltérések, gyógyszerek, allergiák, célok |
 
+**Összetettebb szerkezet.** A fenti mappák az alap, nem a határ. Ha egy téma kinövi az egy oldalt (például egy gondozott betegség étrenddel, naplóval, szűrésekkel), bontsd almappába, akármilyen mélyen: `conditions/prediabetesz.md` a téma főoldala, `conditions/prediabetesz/etrend.md` a részlete. Sok labor is csoportosítható: `labs/verzsirok/ldl.md`. Ami egyik mappába sem illik, annak nyithatsz újat (`oltasok/`, `sport/`). Szabályok:
+- Minden almappának legyen főoldala, vele egyező néven (`labs/verzsirok.md`): ennek a címe jelenik meg a menüben.
+- Laborérték mindig a `labs/`, lelet mindig a `sources/` alatt legyen, mert a grafikonok és a feldolgozás ezeket keresi.
+- Meglévő oldalt ne másolj új helyre: áthelyezés nincs, és a tény kétszer szerepelne.
+- Öt-hat oldalig maradjon lapos.
+
 Útvonal: kisbetűs ékezet nélküli betű, szám, kötőjel. Hivatkozás másik oldalra: `[[labs/hba1c.md]]`. Az `index.md` és a `log.md` magától készül.
 
 ## Pontosság

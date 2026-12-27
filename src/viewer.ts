@@ -142,7 +142,7 @@ async function render(vault: Vault, opts: { artifact?: boolean; hide?: string[] 
     pending: documents.filter((s) => s.status !== 'done').length,
     sources: Object.fromEntries(sources.filter((s) => used.has(s.id)).map((s) => [s.id, source(s)])),
     pages: pages.map((p) => ({
-      id: slug(p.path), title: titles.get(p.path), summary: clean(String(p.fm.summary ?? '')),
+      id: slug(p.path), path: p.path.replace(/\.md$/, ''), title: titles.get(p.path), summary: clean(String(p.fm.summary ?? '')),
       date: p.fm.type === 'source' ? p.fm.source_date : undefined, updated: p.fm.updated,
       html: md.parse(clean(p.body)) as string,
       sources: p.fm.sources.map((s) => [s.id, s.page]),

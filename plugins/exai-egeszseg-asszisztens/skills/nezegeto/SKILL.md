@@ -7,7 +7,7 @@ description: Böngészhető wiki nézegető készítése vagy frissítése az EX
 
 Előbb töltsd be az `alap` skillt.
 
-A nézegetőt a motor készíti a beépített sablonból: `viewer`. A kezdőlapja testtérkép: a szervekre koppintva nyílnak az oda tartozó értékek, diagnózisok és gyógyszerek. A besorolás az oldalak címéből készül és tájékoztató, ezért orvosilag ne hivatkozz rá. Kész, egységes kinézete van, telefonon is olvasható, és nem tölt be semmit kívülről. Az oldalt ne írd meg és ne alakítsd át magad, így az adat biztosan ugyanaz, mint a tudásbázisban.
+A nézegetőt a motor készíti a beépített sablonból: `viewer`. A kezdőlapja testtérkép: a szervekre koppintva nyílnak az oda tartozó értékek, diagnózisok és gyógyszerek. A besorolás az oldalak címéből készül és tájékoztató, ezért orvosilag ne hivatkozz rá. Bal oldalt a menü a tudásbázis tényleges mappáit követi, bármilyen mélyen. Kész, egységes kinézete van, telefonon is olvasható, és nem tölt be semmit kívülről. Az oldalt ne írd meg és ne alakítsd át magad, így az adat biztosan ugyanaz, mint a tudásbázisban.
 
 ## Mikor
 

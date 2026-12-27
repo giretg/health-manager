@@ -339,6 +339,13 @@ export async function lint(vault: Vault) {
     if (['overview.md', 'timeline.md'].includes(p.path) || /^(profile|analyses)\//.test(p.path)) continue
     if (!inbound.get(p.path)) issues.push({ type: 'arva-oldal', path: p.path, detail: 'Egyetlen oldal sem hivatkozik rá ([[...]]).' })
   }
+  // almappa főoldal nélkül: a tartalomban és a nézegető menüjében csak az ékezet nélküli mappanév látszana
+  const known = new Set(GROUPS.map(([prefix]) => prefix.replace(/\/$/, '')))
+  const dirs = new Set(pages.flatMap((p) => p.path.split('/').slice(0, -1).map((_, i, segs) => segs.slice(0, i + 1).join('/'))))
+  for (const dir of dirs) {
+    if (known.has(dir) || [`${dir}.md`, `${dir}/index.md`, `${dir}/attekintes.md`, `${dir}/overview.md`].some((f) => paths.has(f))) continue
+    issues.push({ type: 'mappa-fooldal-nelkul', path: `${dir}.md`, detail: `A(z) ${dir}/ mappának nincs főoldala. Hozd létre ezen az útvonalon, beszédes címmel és rövid összefoglalóval.` })
+  }
   for (const s of sources) {
     if (s.status === 'done' && !cited.has(s.id)) issues.push({ type: 'nem-hivatkozott-forras', source: s.id, detail: `${s.fileName}: feldolgozottnak jelölt, de egy oldal sem hivatkozik rá.` })
     if (s.lowTextPages.length) issues.push({ type: 'szkennelt-oldal', source: s.id, detail: `${s.fileName}: gyenge szövegű oldalak: ${s.lowTextPages.join(', ')}` })

@@ -176,6 +176,10 @@ test('wiki nézegető: önálló oldal, a leletből jövő kód nem fut, az arti
   ] })
   assert.equal(w.code, 0, w.err)
   assert.equal(run(['status']).json().viewer.upToDate, false)
+  // tetszőleges, mélyebb szerkezet is írható; a hiányzó mappafőoldalra a lint figyelmeztet
+  const deep = (p: string) => ({ path: p, type: 'note', title: 'Őszi terv', summary: 's', body: 'b', sources })
+  assert.equal(run(['write'], { logEntry: 'x', pages: [deep('sport.md'), deep('sport/edzesterv/2026-osz/elso-het.md'), deep('sport/edzesterv/attekintes.md')] }).code, 0)
+  assert.deepEqual(run(['lint']).json().issues.filter((i: { type: string }) => i.type === 'mappa-fooldal-nelkul').map((i: { path: string }) => i.path), ['sport/edzesterv/2026-osz.md'])
 
   const read = (f: string) => {
     const html = readFileSync(path.join(dir, 'exports', f), 'utf8')
@@ -188,6 +192,7 @@ test('wiki nézegető: önálló oldal, a leletből jövő kód nem fut, az arti
   const page = local.pages.find((p: { id: string }) => p.id === 'sources--a')
   assert.doesNotMatch(page.html, /<(script|img)|href="javascript/)
   assert.match(page.html, /<a href="#labs--glukoz">Glükóz<\/a> labs\/nincs <a href="#labs--glukoz">cukor<\/a> \$&amp;/)
+  assert.ok(local.pages.some((p: { path: string }) => p.path === 'sport/edzesterv/2026-osz/elso-het'))
   assert.deepEqual(local.pages.find((p: { id: string }) => p.id === 'labs--glukoz').back, ['sources--a'])
   assert.ok(existsSync(path.join(dir, 'exports', decodeURIComponent(local.sources[src.id].file))), 'az eredeti lelet megnyitható')
   assert.equal(run(['status']).json().viewer.upToDate, true)
