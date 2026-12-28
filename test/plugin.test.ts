@@ -49,7 +49,7 @@ test('a skillek neve egyezik a mappájukkal, és csak létező parancsra, skillr
     const md = readFileSync(path.join(PLUGIN, 'skills', s, 'SKILL.md'), 'utf8')
     assert.match(md, new RegExp(`^---\\nname: ${s}\\ndescription: .{40,1024}\\n---`), s)
     for (const [, ref] of md.matchAll(/`([a-z-]+)` skill/g)) assert.ok(skills.includes(ref), `${s} → ${ref}`)
-    for (const [, cmd] of md.matchAll(/`(status|init|candidates|import|queue|read|page|write|move|note|interview|interview-save|measurements|search|lint|changes|revert|reprocess|export|viewer|viewer-settings)\b/g)) assert.match(help, new RegExp(`^  ${cmd}\\b`, 'm'), `${s}: ${cmd}`)
+    for (const [, cmd] of md.matchAll(/`(status|init|candidates|import|queue|read|page|write|move|note|interview|interview-save|standing-instruction|measurements|search|lint|changes|revert|reprocess|export|viewer|viewer-settings)\b/g)) assert.match(help, new RegExp(`^  ${cmd}\\b`, 'm'), `${s}: ${cmd}`)
     for (const [, link] of md.matchAll(/\]\((references\/[^)]+)\)/g)) assert.ok(existsSync(path.join(PLUGIN, 'skills', s, link)), link)
   }
 })
@@ -62,6 +62,12 @@ test('teljes út: leletek → feldolgozás → interjú → használat', () => {
   assert.equal(existsSync(dir), false)
 
   assert.equal(run(['init']).json().stage, 'leletek')
+
+  // az állandó utasítást egyszer ajánlja fel; a README ugyanazt a szöveget adja
+  assert.match(run(['status']).json().setup.todo, /standing-instruction/)
+  const { text } = run(['standing-instruction']).json()
+  assert.ok(readFileSync(path.join(PLUGIN, 'README.md'), 'utf8').includes(`> ${text}\n`))
+  assert.equal(run(['status']).json().setup, undefined)
 
   const c = run(['candidates', downloads]).json()
   assert.equal(c.likely.length, 4)

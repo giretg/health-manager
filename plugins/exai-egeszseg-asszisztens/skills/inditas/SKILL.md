@@ -1,6 +1,6 @@
 ---
 name: inditas
-description: Az EXAI Egészség asszisztens elindítása és folytatása. Használd, ha a felhasználó el szeretné indítani vagy beállítani az egészségügyi asszisztensét, most telepítette a plugint, nem tudja, mire jó vagy mi a következő lépés, vagy leleteket szeretne letölteni az EESZT-ből, EgészségAblakból.
+description: Az EXAI Egészség asszisztens elindítása, beállítása és folytatása. Használd, ha a felhasználó el szeretné indítani vagy beállítani az egészségügyi asszisztensét, most telepítette a plugint, nem tudja, mire jó vagy mi a következő lépés, leleteket szeretne letölteni az EESZT-ből, EgészségAblakból, vagy azt kérdezi, hogyan érje el, hogy egészségügyi kérdéseknél mindig az asszisztens válaszoljon.
 ---
 
 # Indítás
@@ -27,6 +27,8 @@ Egyetlen kérdés: szeretné-e a telefonjáról is használni, amikor a gépe ki
 - **Nem → a gépén**, a Dokumentumok mappában.
 
 A mappa neve legyen `EXAI Egeszseg asszisztens`. Kérj hozzáférést a szülőmappához, vagy kérd meg, hogy hozza létre és csatolja a mappát. Utána: `init`.
+
+Ha kész a mappa, ajánld fel az állandó utasítást az `alap` skill szerint, hogy egészségügyi kérdésnél mindig te válaszolj. Ha most nem kéri, menjetek tovább.
 
 ## 3. A teljes leletkészlet letöltése
 

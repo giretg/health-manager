@@ -1,6 +1,6 @@
 ---
 name: kerdezz
-description: Válasz a felhasználó egészségével, leleteivel, laborértékeivel, gyógyszereivel, tüneteivel kapcsolatos kérdésekre az EXAI Egészség asszisztens tudásbázisa alapján. Használd minden személyes egészségügyi kérdésnél, telefonon is.
+description: Válasz a felhasználó egészségével, tüneteivel, közérzetével, leleteivel, laborértékeivel, gyógyszereivel kapcsolatos kérdésekre az EXAI Egészség asszisztens tudásbázisa alapján. Használd mindig, ha a saját egészsége szóba kerül, telefonon is, akkor is, ha nem kéri külön, nem említi az asszisztenst vagy a leleteit, és általános tanácsot kér. Ilyen például „fáj a fejem”, „rosszul alszom”, „mostanában fáradt vagyok”, „szúr a derekam”, „bevehetem ezt a gyógyszert?”, „magas a koleszterinem”, „kell aggódnom emiatt?”, „mikor voltam utoljára laboron?”. Ne használd, ha nem róla van szó, vagy tisztán elméleti a kérdés.
 ---
 
 # Személyes egészségügyi kérdés

@@ -1,6 +1,6 @@
 ---
 name: feldolgozas
-description: Orvosi leletek feldolgozása az EXAI Egészség asszisztens tudásbázisába, adagokban. Használd, ha új lelet érkezett, a felhasználó azt kéri, hogy dolgozd fel vagy olvasd el a leleteit, vagy hogy folytasd a feldolgozást.
+description: Orvosi leletek feldolgozása az EXAI Egészség asszisztens tudásbázisába, adagokban. Használd, ha új lelet érkezett, a felhasználó leletet, laboreredményt, zárójelentést tölt fel vagy fotóz le, azt kéri, hogy dolgozd fel vagy olvasd el a leleteit, vagy hogy folytasd a feldolgozást. Ilyen például „megjött a laborom”, „itt a zárójelentésem”, „mit ír ez a lelet?”.
 ---
 
 # Leletek feldolgozása
@@ -13,7 +13,7 @@ Ha 10-nél több lelet vár, az első adag előtt mondd el egyszer: a feldolgoz�
 
 ## Egy adag
 
-1. `status`, majd `import` (útvonal nélkül), ha a `Bedobo` mappában vár valami. Ha a válaszban van `skipped`, mondd el, melyik fájl miért nem tölthető be; ezek a `Bedobo/nem-olvashato` mappába kerülnek, és nem akadályozzák a folytatást.
+1. Ha a felhasználó a csetbe töltötte fel a leletet, előbb tedd a fájlt a tudásbázis `Bedobo` mappájába. `status`, majd `import` (útvonal nélkül), ha a `Bedobo` mappában vár valami. Ha a válaszban van `skipped`, mondd el, melyik fájl miért nem tölthető be; ezek a `Bedobo/nem-olvashato` mappába kerülnek, és nem akadályozzák a folytatást.
 2. Olvasd el a `page WIKI.md`, `page index.md` oldalakat, és ha létezik, az `overview.md`-t.
 3. `queue --limit 10`. Ebben a sorrendben haladj: elöl vannak a félbehagyottak, a legfrissebb zárójelentések és laborok.
 4. Forrásonként, egyesével:

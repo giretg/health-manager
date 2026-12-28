@@ -1,6 +1,6 @@
 ---
 name: eletmodprogram
-description: Személyre szabott életmódprogram (mozgás, étkezés, alvás, szokások) készítése és követése az EXAI Egészség asszisztens tudásbázisa alapján. Használd, ha a felhasználó egészségesebben élne, fogyna, edzene, javítana egy laborértéken, vagy a programja haladásáról beszél.
+description: Személyre szabott életmódprogram (mozgás, étkezés, alvás, szokások) készítése és követése az EXAI Egészség asszisztens tudásbázisa alapján. Használd, ha a felhasználó egészségesebben élne, fogyna, edzene, javítana egy laborértéken, vagy a programja haladásáról beszél. Ilyen például „le szeretnék fogyni”, „hogyan kezdjek el mozogni?”, „mit egyek, hogy lejjebb menjen a cukrom?”, „ezen a héten kétszer futottam”.
 ---
 
 # Életmódprogram

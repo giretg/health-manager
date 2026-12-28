@@ -139,6 +139,20 @@ export async function saveInterview(vault: Vault, input: { topic: string; status
   }
 }
 
+// ---------- állandó utasítás ----------
+/** A skillek leírása alapján a Claude dönti el, mikor használja a plugint. Ez a szöveg a felhasználó saját beállításaiban biztosabbá teszi. */
+export const STANDING_INSTRUCTION = 'Ha az egészségemről, tünetemről, leletemről, laborértékemről, gyógyszeremről vagy életmódomról van szó, mindig az EXAI Egészség asszisztens plugint használd, és a válasz előtt nézd meg a tudásbázisomat, akkor is, ha nem kérem külön.'
+const SETUP = '.healthwiki/setup.json'
+
+/** Kiadja a szöveget, és megjegyzi, hogy a felhasználó megkapta: magunktól csak egyszer ajánljuk fel. */
+export async function standingInstruction(vault: Vault, today = new Date()) {
+  await vault.storage.writeText(SETUP, JSON.stringify({ instructionOffered: today.toISOString() }, null, 2) + '\n')
+  return {
+    text: STANDING_INSTRUCTION,
+    where: 'Claude: bal alul a monogram → Settings → Your Claude (régebbi felületen: Account) → Instructions (régebbi felületen: Instructions for Claude)',
+  }
+}
+
 // ---------- hol tart a felhasználó ----------
 /** Ennyi feldolgozott lelet után már érdemes interjúzni; a többi közben készül el. */
 const ENOUGH_FOR_INTERVIEW = 8
@@ -166,6 +180,7 @@ export async function status(vault: Vault) {
     documents: { total: documents.length, done, pending, waitingInDropFolder: waiting },
     interview: { closed: iv.topics.filter((t) => t.status === 'done' || t.status === 'skipped').length, total: iv.topics.length, next: iv.next },
     ...(unwrittenNotes.length ? { unwrittenNotes } : {}),
+    ...((await vault.storage.exists(SETUP)) ? {} : { setup: { todo: 'Egyszer ajánld fel az állandó utasítást, hogy egészségügyi kérdésnél mindig te válaszolj (alap skill, standing-instruction parancs).' } }),
     viewer: await refreshViewer(vault),
     coverage: coverage(sources, (await vault.pageMeta()).length),
   }

@@ -40,6 +40,16 @@ A felhasználónak soha ne kelljen kérnie. A motor a `status`, `write`, `move` 
 
 A te dolgod annyi, hogy a munka végén megnézd a legutóbbi válasz `viewer` mezőjét. Ha van benne `todo`, végezd el kérés nélkül, a `nezegeto` skill szerint, bármelyik skillel dolgoztál is. Előbb mindig a felhasználó kérdésére válaszolj. Leletenként vagy oldalanként ne foglalkozz vele, elég egyszer, a végén.
 
+## Állandó utasítás
+
+Azt, hogy egy beszélgetésben téged használ-e, a Claude dönti el. Biztosabb, ha a felhasználó a saját beállításaiban is kéri. Ha a `status` válaszában a `setup` mezőnek `todo` része van:
+
+1. Előbb végezd el, amit kért. Sürgős jelnél vagy friss panasznál hagyd máskorra.
+2. A válasz végén ajánld fel egy-két mondatban: ha bemásol egy mondatot a Claude beállításaiba, bármikor szóba kerül az egészsége, magadtól előveszed a tudásbázisát.
+3. `standing-instruction`: a `text` szövegét változtatás nélkül, másolható blokkban add oda, a `where` szerint írd le, hová kerül. Ha ott már van szövege, a végére írja. Ezt te nem tudod beállítani helyette, ne ígérd.
+
+A parancs megjegyzi, hogy felajánlottad, ne hozd fel újra. Ha később ő kéri, add oda megint. Egy üzenetben egyetlen ajánlat legyen: ha a `viewer` mezőnek is van új felhasználónak szóló `todo` része, az a következő alkalomra marad.
+
 ## Csak Drive
 
 Keresd meg a Drive-on a tudásbázis mappáját, és olvasd el benne a `wiki/index.md`, majd a `wiki/overview.md` fájlt, utána a kérdéshez tartozó oldalakat. Meglévő fájlt ne módosíts és ne törölj. Ha a felhasználó új tényt mond (új gyógyszer, panasz, mérés), ajánld fel, hogy feljegyzed: hozz létre egy új `.md` fájlt a `Bedobo` mappában `feljegyzes-<dátum>-<téma>.md` néven, benne azzal, amit mondott. A gépen a következő feldolgozáskor bekerül, és a nézegető is akkor frissül. Leletet feldolgozni innen nem lehet, ehhez a gépe kell.

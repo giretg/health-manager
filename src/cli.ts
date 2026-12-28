@@ -5,7 +5,7 @@ import { Vault, UserError, DIRS } from './vault.js'
 import { FolderStorage } from './storage.js'
 import { addNote, dropItems, importSources, localItems } from './sources.js'
 import { exportHtml, lint, listChanges, movePages, readPage, regenerate, revert, search, writePages, type MoveInput, type WriteInput } from './wiki.js'
-import { findCandidates, interview, queue, saveInterview, status, type TopicStatus } from './journey.js'
+import { findCandidates, interview, queue, saveInterview, standingInstruction, status, type TopicStatus } from './journey.js'
 import { measurements } from './measurements.js'
 import { buildViewer, refreshViewer, saveViewerSettings, type ViewerSettings } from './viewer.js'
 import { VERSION } from './version.js'
@@ -29,6 +29,7 @@ const HELP = `motor.mjs ${VERSION} --dir <wiki mappa> <parancs>
   note                             a felhasználó által mondott tény rögzítése (JSON: text, occasion)
   interview                        az intake interjú témakörei és állapota
   interview-save                   egy témakör mentése (JSON: topic, status, answers)
+  standing-instruction             a felhasználónak bemásolásra ajánlott állandó utasítás (kiadása után a status nem kéri újra)
   measurements                     laborértékek idősorai a labs/ oldalakról
   search <szavak>                  keresés
   lint                             ellenőrzés
@@ -110,6 +111,7 @@ async function main() {
     }
     case 'interview': return print(await interview(vault))
     case 'interview-save': return print(await saveInterview(vault, input<{ topic: string; status: TopicStatus; answers?: string }>()))
+    case 'standing-instruction': return print(await standingInstruction(vault))
     case 'measurements': return print(await measurements(vault))
     case 'search': return print(await search(vault, args.join(' '), int(o.limit, 'limit')))
     case 'lint': return print(await lint(vault))

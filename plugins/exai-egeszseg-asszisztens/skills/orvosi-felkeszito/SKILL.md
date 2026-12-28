@@ -1,6 +1,6 @@
 ---
 name: orvosi-felkeszito
-description: Nyomtatható, legfeljebb kétoldalas összefoglaló készítése orvosi vizitre az EXAI Egészség asszisztens tudásbázisából. Használd, ha a felhasználó orvoshoz, szakrendelésre, kontrollra készül, vagy összefoglalót kér az orvosának.
+description: Nyomtatható, legfeljebb kétoldalas összefoglaló készítése orvosi vizitre az EXAI Egészség asszisztens tudásbázisából. Használd, ha a felhasználó orvoshoz, szakrendelésre, kontrollra készül, vagy összefoglalót kér az orvosának. Ilyen például „jövő héten megyek a kardiológushoz”, „mit kérdezzek az orvostól?”, „mit vigyek magammal a vizsgálatra?”.
 ---
 
 # Orvosi felkészítő
