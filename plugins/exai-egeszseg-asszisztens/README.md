@@ -1,6 +1,6 @@
 # EXAI Egészség asszisztens
 
-Saját egészségügyi asszisztens, aki ismeri a teljes kórtörténetedet. Elolvassa az orvosi leleteidet, kikérdez, ahogy egy háziorvos tenné, és onnantól bármit kérdezhetsz tőle. Felkészít az orvosi vizitre, követi az értékeidet, és rád szabott életmódprogramot állít össze. A tudásbázist egy kereshető wiki nézegetőben te is végignézheted: ez magától elkészül, és minden új információval frissül.
+Saját egészségügyi asszisztens, aki ismeri a teljes kórtörténetedet. Elolvassa az orvosi leleteidet, kikérdez, ahogy egy háziorvos tenné, és onnantól bármit kérdezhetsz tőle. Felkészít az orvosi vizitre, követi az értékeidet, és rád szabott életmódprogramot állít össze. A tudásbázist egy kereshető wiki nézegetőben te is végignézheted: ez magától elkészül, és minden új információval frissül. A tudásbázis mappájában `wiki-nezegeto.html` néven találod, és az asszisztens minden frissítés után linket ad hozzá.
 
 ## Telepítés
 

@@ -1,7 +1,7 @@
 {
   "name": "exai-egeszseg-asszisztens",
   "displayName": "EXAI Egészség asszisztens",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Saját egészségügyi asszisztens, aki ismeri a teljes kórtörténetedet: elolvassa a leleteidet, kikérdez, ahogy egy háziorvos tenné, és utána bármit kérdezhetsz tőle. Az adataid a te gépeden vagy a te Google Drive-odon maradnak.",
   "author": { "name": "EXAI Egészség asszisztens közreműködők" },
   "homepage": "https://github.com/giretg/health-manager",

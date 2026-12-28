@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { Marked } from 'marked'
 import { DIRS, UserError, type SourceEntry, type Vault, type WikiPage } from './vault.js'
 import { escapeHtml } from './wiki.js'
@@ -28,7 +29,10 @@ export type ViewerSettings = {
   published?: string
 }
 const SETTINGS = `${DIRS.meta}/viewer.json`
-const LOCAL = `${DIRS.exports}/wiki-nezegeto.html`
+/** A tudásbázis főmappájában, hogy a felhasználó rögtön lássa. */
+const LOCAL = 'wiki-nezegeto.html'
+/** A 0.3.2-ig itt volt: a régi példányt eltávolítjuk, hogy ne maradjon elavult másolat. */
+const FORMER_LOCAL = `${DIRS.exports}/wiki-nezegeto.html`
 const ARTIFACT = `${DIRS.exports}/wiki-nezegeto-artifact.html`
 
 async function settings(vault: Vault): Promise<ViewerSettings> {
@@ -62,22 +66,25 @@ async function currentState(vault: Vault, s: ViewerSettings): Promise<string> {
  */
 export async function refreshViewer(vault: Vault, now = new Date()) {
   let s = await settings(vault)
+  let updated = false
   if (!(await vault.pageMeta()).length) return { ready: false }
   try {
     const files = [LOCAL, ...(s.artifact ? [ARTIFACT] : [])]
     if (s.built !== (await currentState(vault, s)) || (await Promise.all(files.map((f) => vault.storage.exists(f)))).includes(false)) {
       await buildViewer(vault, now)
+      updated = true
       s = await settings(vault)
     }
   } catch (e) {
     // a nézegető hibája nem teheti sikertelenné azt a műveletet, amely után készül
     return { ready: false, error: `A nézegető nem frissült: ${(e as Error).message}` }
   }
+  const file = await vault.storage.linkFor(LOCAL)
   const todo = s.artifact ? (!s.url ? 'A felhasználó kérte az artifactot, de még nincs feltöltve: a munka végén készítsd el (nezegeto skill).'
     : s.published !== s.built ? 'Az artifact elavult: a munka végén frissítsd kérdés nélkül (nezegeto skill).' : undefined)
     : s.artifact === undefined && !s.asked ? 'Új a felhasználónak: a munka végén mondd el, hogy elkészült a nézegető, és egyszer kérdezd meg az artifactot (nezegeto skill).' : undefined
   return {
-    ready: true, file: await vault.storage.linkFor(LOCAL),
+    ready: true, ...(updated ? { updated } : {}), file, link: pathToFileURL(file).href,
     ...(s.artifact ? { artifactFile: await vault.storage.linkFor(ARTIFACT) } : {}),
     ...(s.artifact && s.url ? { url: s.url } : {}),
     ...(todo ? { todo } : {}),
@@ -143,6 +150,7 @@ export async function buildViewer(vault: Vault, now = new Date()): Promise<void>
   const built = await currentState(vault, s)
   await render(vault, {}, now)
   if (s.artifact) await render(vault, { artifact: true, hide: s.hide }, now)
+  if (await vault.storage.exists(FORMER_LOCAL)) await vault.storage.remove(FORMER_LOCAL)
   await save(vault, { ...s, built })
 }
 
@@ -171,7 +179,7 @@ async function render(vault: Vault, opts: { artifact?: boolean; hide?: string[] 
     note: s.kind === 'human_note' || undefined,
     label: s.kind === 'human_note' ? clean(s.occasion ?? 'Feljegyzés') : opts.artifact ? 'Eredeti lelet' : s.fileName,
     page: sourcePage.get(s.id)?.id,
-    file: opts.artifact ? undefined : `../${DIRS.sources}/${encodeURIComponent(s.storedAs)}`,
+    file: opts.artifact ? undefined : `${DIRS.sources}/${encodeURIComponent(s.storedAs)}`,
   })
   const documents = sources.filter((s) => s.kind !== 'human_note')
   const data = {

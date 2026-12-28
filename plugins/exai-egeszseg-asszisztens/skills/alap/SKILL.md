@@ -38,7 +38,10 @@ A parancsok listája a `--help`. A munkát mindig a `status` paranccsal kezdd: m
 
 A felhasználónak soha ne kelljen kérnie. A motor a `status`, `write`, `move` és `revert` parancsnál magától elkészíti a nézegetőt, ha már van mit mutatni, és minden új információ után frissíti. Ez akkor is így van, ha a tudásbázis régebbi, mint a nézegető.
 
-A te dolgod annyi, hogy a munka végén megnézd a legutóbbi válasz `viewer` mezőjét. Ha van benne `todo`, végezd el kérés nélkül, a `nezegeto` skill szerint, bármelyik skillel dolgoztál is. Előbb mindig a felhasználó kérdésére válaszolj. Leletenként vagy oldalanként ne foglalkozz vele, elég egyszer, a végén.
+A te dolgod a munka végén kettő:
+
+- **Link.** Ha a beszélgetésben bármelyik válasz `viewer` mezőjében `updated: true` volt, adj linket a nézegetőhöz, minden ilyen munka végén újra. A link formája a `nezegeto` skillben van.
+- **Teendő.** Ha a legutóbbi válasz `viewer` mezőjében van `todo`, végezd el kérés nélkül, a `nezegeto` skill szerint, bármelyik skillel dolgoztál is. Előbb mindig a felhasználó kérdésére válaszolj. Leletenként vagy oldalanként ne foglalkozz vele, elég egyszer, a végén.
 
 ## Állandó utasítás
 

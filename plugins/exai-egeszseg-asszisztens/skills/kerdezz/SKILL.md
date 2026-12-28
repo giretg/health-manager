@@ -18,4 +18,4 @@ Tünetnél előbb a sürgős jeleket zárd ki. Gyógyszer elhagyására vagy ada
 
 Ha közben új tényt mond magáról, ajánld fel, hogy megjegyzed (`note`, majd `write`). Ha a válasz később is hasznos, ajánld fel az elmentését (`analyses/<téma>.md`).
 
-A válasz után, ha a `viewer` mezőben `todo` van, végezd el (`nezegeto` skill). Tünetnél, sürgős helyzetben ezt hagyd máskorra.
+A válasz után, ha a `viewer` mezőben `todo` van, végezd el, és ha a nézegető frissült, adj linket hozzá (`nezegeto` skill). Tünetnél, sürgős helyzetben ezt hagyd máskorra.

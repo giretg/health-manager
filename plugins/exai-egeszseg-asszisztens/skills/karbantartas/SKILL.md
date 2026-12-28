@@ -24,4 +24,4 @@ Előbb töltsd be az `alap` skillt és az `iras.md` leírását.
 4. `lint`: ne maradjon hibás hivatkozás vagy főoldal nélküli mappa. 
 Ha nem tetszik neki, `changes`, majd oldalanként `revert`.
 
-**Mindhárom után:** a wiki nézegető a javításokkal magától frissült. Végezd el, ami a `viewer` mező `todo` részében áll (`nezegeto` skill).
+**Mindhárom után:** a wiki nézegető a javításokkal magától frissült. Végezd el, ami a `viewer` mező `todo` részében áll, és adj linket hozzá (`nezegeto` skill).

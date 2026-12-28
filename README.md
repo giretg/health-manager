@@ -41,7 +41,8 @@ EXAI Egeszseg asszisztens/
   Bedobo/        ide is tehetsz új leletet
   sources/       az eredeti fájlok, változatlanul
   wiki/          a tudásbázis Markdownban, tartalomjegyzékkel és változásnaplóval
-  exports/       nyomtatható összefoglalók, wiki nézegető
+  wiki-nezegeto.html  a böngészhető wiki nézegető, duplán kattintva nyílik
+  exports/       nyomtatható összefoglalók
   .healthwiki/   nyilvántartás, kinyert szöveg, korábbi verziók, az interjú állapota
 ```
 

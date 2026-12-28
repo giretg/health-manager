@@ -9,6 +9,7 @@ import { type Storage, normalizePath, listRecursive } from './storage.js'
  *   Bedobo/            ide kerülnek az új leletek
  *   sources/           az eredeti fájlok, változatlanul (soha nem törlődnek)
  *   wiki/              a Markdown oldalak (WIKI.md szabály, index.md és log.md generált)
+ *   wiki-nezegeto.html a böngészhető wiki nézegető
  *   exports/           nyomtatható összefoglalók
  *   .healthwiki/       forrásnyilvántartás, kinyert szöveg, változásnapló, verziók, oldaljegyzék
  */
