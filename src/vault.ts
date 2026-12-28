@@ -9,6 +9,7 @@ import { type Storage, normalizePath, listRecursive } from './storage.js'
  *   Bedobo/            ide kerülnek az új leletek
  *   sources/           az eredeti fájlok, változatlanul (soha nem törlődnek)
  *   wiki/              a Markdown oldalak (WIKI.md szabály, index.md és log.md generált)
+ *   wiki-nezegeto.html a böngészhető wiki nézegető
  *   exports/           nyomtatható összefoglalók
  *   .healthwiki/       forrásnyilvántartás, kinyert szöveg, változásnapló, verziók, oldaljegyzék
  */
@@ -51,12 +52,14 @@ export type ChangeEntry = {
   seq: number
   at: string
   path: string
-  action: 'create' | 'update' | 'delete' | 'revert'
+  action: 'create' | 'update' | 'delete' | 'revert' | 'move'
   fromVersion: number | null
   toVersion: number | null
   sourceIds: string[]
   logEntry: string
   revertOf?: number
+  /** Áthelyezésnél az oldal korábbi útvonala. */
+  movedFrom?: string
 }
 
 export const GENERATED = new Set(['index.md', 'log.md', 'WIKI.md'])

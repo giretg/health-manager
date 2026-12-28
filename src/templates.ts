@@ -22,6 +22,8 @@ Ezt a fájlt te (a felhasználó) szerkesztheted. Az AI minden munka előtt elol
 - timeline.md (type: timeline) — évenként, leletenként egy sor
 - overview.md (type: overview) — aktív diagnózisok, tartós eltérések, szedett gyógyszerek
 
+Összetettebb témánál almappák és új mappák is nyithatók, akármilyen mélyen; az almappa főoldala vele egyező nevű (conditions/prediabetesz.md és conditions/prediabetesz/etrend.md).
+
 Az útvonal kisbetűs ASCII betű, szám, kötőjel és perjel, .md végződéssel; az ékezetet írd át (pl. vercukor.md). Az index.md és a log.md generált.
 
 ## Forrás nélkül nincs állítás

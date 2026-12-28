@@ -4,8 +4,10 @@ import { parseArgs } from 'node:util'
 import { Vault, UserError, DIRS } from './vault.js'
 import { FolderStorage } from './storage.js'
 import { addNote, dropItems, importSources, localItems } from './sources.js'
-import { exportHtml, lint, listChanges, readPage, regenerate, revert, search, writePages, type WriteInput } from './wiki.js'
-import { findCandidates, interview, measurements, queue, saveInterview, status, type TopicStatus } from './journey.js'
+import { exportHtml, lint, listChanges, movePages, readPage, regenerate, revert, search, writePages, type MoveInput, type WriteInput } from './wiki.js'
+import { findCandidates, interview, queue, saveInterview, standingInstruction, status, type TopicStatus } from './journey.js'
+import { measurements } from './measurements.js'
+import { buildViewer, refreshViewer, saveViewerSettings, type ViewerSettings } from './viewer.js'
 import { VERSION } from './version.js'
 
 /**
@@ -23,16 +25,20 @@ const HELP = `motor.mjs ${VERSION} --dir <wiki mappa> <parancs>
   sources [--status s]             források listája
   page <útvonal> [--version n]     wikioldal olvasása
   write                            wikioldalak írása (JSON a stdin-en vagy --input fájlban)
+  move                             oldalak áthelyezése, a hivatkozásokkal együtt (JSON: moves: [{from, to}], logEntry)
   note                             a felhasználó által mondott tény rögzítése (JSON: text, occasion)
   interview                        az intake interjú témakörei és állapota
   interview-save                   egy témakör mentése (JSON: topic, status, answers)
+  standing-instruction             a felhasználónak bemásolásra ajánlott állandó utasítás (kiadása után a status nem kéri újra)
   measurements                     laborértékek idősorai a labs/ oldalakról
   search <szavak>                  keresés
   lint                             ellenőrzés
   changes [--limit n]              változásnapló
   revert <sorszám> --reason <szöveg>
   reprocess <forrás-id> --reason <szöveg>
-  export <oldal...> --title <cím>  nyomtatható HTML`
+  export <oldal...> --title <cím>  nyomtatható HTML
+  viewer                           a wiki nézegető újbóli elkészítése (magától is frissül: status, write, move, revert)
+  viewer-settings                  a felhasználó döntése az artifactról (JSON: artifact, hide, url, asked)`
 
 const MAX_CHARS = 40_000
 const print = (v: unknown) => process.stdout.write((typeof v === 'string' ? v : JSON.stringify(v, null, 1)) + '\n')
@@ -92,7 +98,11 @@ async function main() {
     case 'read': return print(await readSource(vault, need(0, 'forrás-id'), int(o.from, 'from') ?? 1))
     case 'sources': return print((await vault.sources()).filter((s) => !o.status || s.status === o.status).map(({ sha256: _h, ...s }) => s))
     case 'page': return print(await readPage(vault, need(0, 'útvonal'), int(o.version, 'version')))
-    case 'write': return print(await writePages(vault, input<WriteInput>()))
+    case 'write': return print({ ...(await writePages(vault, input<WriteInput>())), viewer: await refreshViewer(vault) })
+    case 'move': {
+      const { moved, linksUpdated } = await movePages(vault, input<MoveInput>())
+      return print({ moved: moved.map((c) => ({ seq: c.seq, from: c.movedFrom, to: c.path })), linksUpdated, viewer: await refreshViewer(vault) })
+    }
     case 'note': {
       const n = input<{ text: string; occasion: string }>()
       if (!n.text?.trim() || !n.occasion?.trim()) throw new UserError('A note bemenete: {"text": "...", "occasion": "..."}')
@@ -101,19 +111,22 @@ async function main() {
     }
     case 'interview': return print(await interview(vault))
     case 'interview-save': return print(await saveInterview(vault, input<{ topic: string; status: TopicStatus; answers?: string }>()))
+    case 'standing-instruction': return print(await standingInstruction(vault))
     case 'measurements': return print(await measurements(vault))
     case 'search': return print(await search(vault, args.join(' '), int(o.limit, 'limit')))
     case 'lint': return print(await lint(vault))
     case 'changes': return print(await listChanges(vault, { limit: int(o.limit, 'limit') }))
-    case 'revert': return print(await revert(vault, int(need(0, 'sorszám'), 'sorszám')!, reason()))
+    case 'revert': return print({ ...(await revert(vault, int(need(0, 'sorszám'), 'sorszám')!, reason())), viewer: await refreshViewer(vault) })
     case 'reprocess': {
       const s = await vault.updateSource(need(0, 'forrás-id'), { status: 'reprocess', reprocessReason: reason() })
-      return print({ id: s.id, status: s.status, existingPages: s.pagesWritten })
+      return print({ id: s.id, status: s.status, existingPages: s.pagesWritten, viewer: await refreshViewer(vault) })
     }
     case 'export': {
       need(0, 'oldal')
       return print(await exportHtml(vault, args, o.title ?? 'Összefoglaló'))
     }
+    case 'viewer': await buildViewer(vault); return print(await refreshViewer(vault))
+    case 'viewer-settings': await saveViewerSettings(vault, input<ViewerSettings>()); return print(await refreshViewer(vault))
     default: throw new UserError(`Ismeretlen parancs: ${cmd}\n${HELP}`)
   }
 }

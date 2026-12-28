@@ -1,11 +1,11 @@
 ---
 name: inditas
-description: Az EXAI Egészség asszisztens elindítása és folytatása. Használd, ha a felhasználó el szeretné indítani vagy beállítani az egészségügyi asszisztensét, most telepítette a plugint, nem tudja, mire jó vagy mi a következő lépés, vagy leleteket szeretne letölteni az EESZT-ből, EgészségAblakból.
+description: Az EXAI Egészség asszisztens elindítása, beállítása és folytatása. Használd, ha a felhasználó el szeretné indítani vagy beállítani az egészségügyi asszisztensét, most telepítette a plugint, nem tudja, mire jó vagy mi a következő lépés, leleteket szeretne letölteni az EESZT-ből, EgészségAblakból, vagy azt kérdezi, hogyan érje el, hogy egészségügyi kérdéseknél mindig az asszisztens válaszoljon.
 ---
 
 # Indítás
 
-Előbb töltsd be az `alap` skillt. Ha már van tudásbázis, futtasd a `status` parancsot, egy mondatban mondd el, hol tartotok, és folytasd onnan. Ne kezdd elölről.
+Előbb töltsd be az `alap` skillt. Ha már van tudásbázis, futtasd a `status` parancsot, egy mondatban mondd el, hol tartotok, és folytasd onnan. Ne kezdd elölről. Ha a `viewer` mezőben `todo` van (például a plugin frissítése után egy meglévő tudásbázisnál), azt is végezd el.
 
 Végig igaz: egyszerre egy lépést mondj, várd meg a választ, és minden üzenet végén legyen világos, mi a felhasználó következő teendője.
 
@@ -27,6 +27,8 @@ Egyetlen kérdés: szeretné-e a telefonjáról is használni, amikor a gépe ki
 - **Nem → a gépén**, a Dokumentumok mappában.
 
 A mappa neve legyen `EXAI Egeszseg asszisztens`. Kérj hozzáférést a szülőmappához, vagy kérd meg, hogy hozza létre és csatolja a mappát. Utána: `init`.
+
+Ha kész a mappa, ajánld fel az állandó utasítást az `alap` skill szerint, hogy egészségügyi kérdésnél mindig te válaszolj. Ha most nem kéri, menjetek tovább.
 
 ## 3. A teljes leletkészlet letöltése
 

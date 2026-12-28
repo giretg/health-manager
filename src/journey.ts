@@ -4,6 +4,7 @@ import path from 'node:path'
 import { Vault, UserError, type SourceEntry } from './vault.js'
 import { addNote, dropItems, extractPages, kindOf, MAX_FILE_BYTES } from './sources.js'
 import { coverage, normalize } from './wiki.js'
+import { refreshViewer } from './viewer.js'
 
 /**
  * A felhasználó útja: leletek → feldolgozás → intake interjú → használat.
@@ -138,6 +139,20 @@ export async function saveInterview(vault: Vault, input: { topic: string; status
   }
 }
 
+// ---------- állandó utasítás ----------
+/** A skillek leírása alapján a Claude dönti el, mikor használja a plugint. Ez a szöveg a felhasználó saját beállításaiban biztosabbá teszi. */
+export const STANDING_INSTRUCTION = 'Ha az egészségemről, tünetemről, leletemről, laborértékemről, gyógyszeremről vagy életmódomról van szó, mindig az EXAI Egészség asszisztens plugint használd, és a válasz előtt nézd meg a tudásbázisomat, akkor is, ha nem kérem külön.'
+const SETUP = '.healthwiki/setup.json'
+
+/** Kiadja a szöveget, és megjegyzi, hogy a felhasználó megkapta: magunktól csak egyszer ajánljuk fel. */
+export async function standingInstruction(vault: Vault, today = new Date()) {
+  await vault.storage.writeText(SETUP, JSON.stringify({ instructionOffered: today.toISOString() }, null, 2) + '\n')
+  return {
+    text: STANDING_INSTRUCTION,
+    where: 'Claude: bal alul a monogram → Settings → Your Claude (régebbi felületen: Account) → Instructions (régebbi felületen: Instructions for Claude)',
+  }
+}
+
 // ---------- hol tart a felhasználó ----------
 /** Ennyi feldolgozott lelet után már érdemes interjúzni; a többi közben készül el. */
 const ENOUGH_FOR_INTERVIEW = 8
@@ -158,34 +173,15 @@ export async function status(vault: Vault) {
     leletek: 'Még nincs lelet: segíts letölteni a teljes leletkészletet (inditas skill).',
     feldolgozas: 'Dolgozd fel a következő adagot (feldolgozas skill), a queue parancs sorrendjében.',
     interju: `Folytasd az intake interjút, következő témakör: ${iv.next} (interju skill).`,
-    hasznalat: 'Az asszisztens használatra kész: kérdés, orvosi felkészítő, életmódprogram, dashboard.',
+    hasznalat: 'Az asszisztens használatra kész: kérdés, orvosi felkészítő, életmódprogram, dashboard, wiki nézegető.',
   }[stage]
   return {
     folder: vault.root, stage, next,
     documents: { total: documents.length, done, pending, waitingInDropFolder: waiting },
     interview: { closed: iv.topics.filter((t) => t.status === 'done' || t.status === 'skipped').length, total: iv.topics.length, next: iv.next },
     ...(unwrittenNotes.length ? { unwrittenNotes } : {}),
+    ...((await vault.storage.exists(SETUP)) ? {} : { setup: { todo: 'Egyszer ajánld fel az állandó utasítást, hogy egészségügyi kérdésnél mindig te válaszolj (alap skill, standing-instruction parancs).' } }),
+    viewer: await refreshViewer(vault),
     coverage: coverage(sources, (await vault.pageMeta()).length),
   }
-}
-
-// ---------- mérések a labs/ oldalakról (dashboardhoz) ----------
-export type Measurement = { date: string; value: number | null; raw: string; unit: string; range: string; flag: string }
-
-export async function measurements(vault: Vault) {
-  const out: { path: string; title: string; measurements: Measurement[] }[] = []
-  for (const page of await vault.listPages()) {
-    if (!page.path.startsWith('labs/')) continue
-    const list: Measurement[] = []
-    for (const line of page.body.split('\n')) {
-      if (!line.trim().startsWith('|')) continue
-      const c = line.trim().replace(/^\||\|$/g, '').split('|').map((x) => x.trim())
-      const d = /(\d{4})[-.](\d{2})[-.](\d{2})/.exec(c[0] ?? '')
-      if (!d || c.length < 4) continue
-      const n = /^[-+]?\d+(?:[.,]\d+)?$/.exec(c[1])
-      list.push({ date: `${d[1]}-${d[2]}-${d[3]}`, value: n ? Number(n[0].replace(',', '.')) : null, raw: c[1], unit: c[2], range: c[3], flag: c[4] ?? '' })
-    }
-    if (list.length) out.push({ path: page.path, title: page.fm.title, measurements: list.sort((a, b) => a.date.localeCompare(b.date)) })
-  }
-  return out
 }

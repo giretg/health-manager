@@ -29,14 +29,33 @@ A tudásbázist kizárólag a mellékelt motorral írd: `scripts/motor.mjs`, enn
 - **Helyi munkamenetben** futtasd közvetlenül: `node "<skill mappa>/scripts/motor.mjs" --dir "<tudásbázis>" status`
 - **A gépen, csatolt mappával** a motornak a tudásbázisban kell lennie, mert a másik oldalon futó parancs nem látja a plugint. Munka elején nézd meg: `node "<tudásbázis>/.healthwiki/motor.mjs" version`. Ha hiányzik, vagy más a verziója, mint a mellékeltnek, másold oda a mellékeltet `.healthwiki/motor.mjs` néven. Utána onnan futtasd.
 - A parancsokat egymás után futtasd, ne párhuzamosan, és részfeladatot se adj ki úgy, hogy többen írjanak egyszerre.
-- JSON-t váró parancsnál (`write`, `note`, `interview-save`) a bemenetet a stdin-en add át idézőjeles heredockal (`<<'JSON'`), így az idézőjelek és az ékezetek épek maradnak.
+- JSON-t váró parancsnál (`write`, `move`, `note`, `interview-save`, `viewer-settings`) a bemenetet a stdin-en add át idézőjeles heredockal (`<<'JSON'`), így az idézőjelek és az ékezetek épek maradnak.
 - Ha nincs Node, ne írj kézzel a tudásbázisba. Mondd meg a felhasználónak, hogy ebben a környezetben csak olvasni tudsz.
 
 A parancsok listája a `--help`. A munkát mindig a `status` paranccsal kezdd: megmondja, hol tart a felhasználó és mi a következő lépés. Az írás formátuma: [references/iras.md](references/iras.md). Olvasd el, mielőtt először írsz.
 
+## A wiki nézegető magától készül
+
+A felhasználónak soha ne kelljen kérnie. A motor a `status`, `write`, `move` és `revert` parancsnál magától elkészíti a nézegetőt, ha már van mit mutatni, és minden új információ után frissíti. Ez akkor is így van, ha a tudásbázis régebbi, mint a nézegető.
+
+A te dolgod a munka végén kettő:
+
+- **Link.** Ha a beszélgetésben bármelyik válasz `viewer` mezőjében `updated: true` volt, adj linket a nézegetőhöz, minden ilyen munka végén újra. A link formája a `nezegeto` skillben van.
+- **Teendő.** Ha a legutóbbi válasz `viewer` mezőjében van `todo`, végezd el kérés nélkül, a `nezegeto` skill szerint, bármelyik skillel dolgoztál is. Előbb mindig a felhasználó kérdésére válaszolj. Leletenként vagy oldalanként ne foglalkozz vele, elég egyszer, a végén.
+
+## Állandó utasítás
+
+Azt, hogy egy beszélgetésben téged használ-e, a Claude dönti el. Biztosabb, ha a felhasználó a saját beállításaiban is kéri. Ha a `status` válaszában a `setup` mezőnek `todo` része van:
+
+1. Előbb végezd el, amit kért. Sürgős jelnél vagy friss panasznál hagyd máskorra.
+2. A válasz végén ajánld fel egy-két mondatban: ha bemásol egy mondatot a Claude beállításaiba, bármikor szóba kerül az egészsége, magadtól előveszed a tudásbázisát.
+3. `standing-instruction`: a `text` szövegét változtatás nélkül, másolható blokkban add oda, a `where` szerint írd le, hová kerül. Ha ott már van szövege, a végére írja. Ezt te nem tudod beállítani helyette, ne ígérd.
+
+A parancs megjegyzi, hogy felajánlottad, ne hozd fel újra. Ha később ő kéri, add oda megint. Egy üzenetben egyetlen ajánlat legyen: ha a `viewer` mezőnek is van új felhasználónak szóló `todo` része, az a következő alkalomra marad.
+
 ## Csak Drive
 
-Keresd meg a Drive-on a tudásbázis mappáját, és olvasd el benne a `wiki/index.md`, majd a `wiki/overview.md` fájlt, utána a kérdéshez tartozó oldalakat. Meglévő fájlt ne módosíts és ne törölj. Ha a felhasználó új tényt mond (új gyógyszer, panasz, mérés), ajánld fel, hogy feljegyzed: hozz létre egy új `.md` fájlt a `Bedobo` mappában `feljegyzes-<dátum>-<téma>.md` néven, benne azzal, amit mondott. A gépen a következő feldolgozáskor bekerül. Leletet feldolgozni innen nem lehet, ehhez a gépe kell.
+Keresd meg a Drive-on a tudásbázis mappáját, és olvasd el benne a `wiki/index.md`, majd a `wiki/overview.md` fájlt, utána a kérdéshez tartozó oldalakat. Meglévő fájlt ne módosíts és ne törölj. Ha a felhasználó új tényt mond (új gyógyszer, panasz, mérés), ajánld fel, hogy feljegyzed: hozz létre egy új `.md` fájlt a `Bedobo` mappában `feljegyzes-<dátum>-<téma>.md` néven, benne azzal, amit mondott. A gépen a következő feldolgozáskor bekerül, és a nézegető is akkor frissül. Leletet feldolgozni innen nem lehet, ehhez a gépe kell.
 
 ## Szabályok
 

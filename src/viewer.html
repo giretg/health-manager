@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Egészség-wiki</title>
+<meta name="claude:search" content="Személyes egészségügyi wiki nézegetője. A kezdőlapon rajzolt testtérkép mutatja, melyik szervhez tartozó laborérték tér el; innen nyílnak a laborértékek, diagnózisok, gyógyszerek és leletek kereshető oldalai, forrásokkal. Mélyzöld háttér, világos alak, piros kiemelés.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*__FONTS__*/
+:root{color-scheme:light dark;
+--deep:#0a4f4a;--sea:#138076;--pale:#e4faf3;--red:#d8143f;--hot:#f0224f;
+--bg:light-dark(#fff,#071f1d);--ink:light-dark(#0a2f2c,#e4faf3);--soft:light-dark(#47645f,#9cc4bb);--line:light-dark(#cfe5df,#1d4a45);
+--link:light-dark(#0b6b62,#7fe0cf);--tint:light-dark(#e4faf3,#0e3733);--band:light-dark(#bdeee1,#17544d);--alert:light-dark(#d8143f,#ff7f9a);--mark:light-dark(#ffdf6b,#7a5c00)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Figtree,system-ui,sans-serif;display:grid;grid-template-columns:308px minmax(0,1fr);min-height:100vh}
+h1,h2,h3,.big,.chip b,.yr,.name{font-family:Gabarito,system-ui,sans-serif;font-weight:800;line-height:1.02;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(42px,6.4cqi,88px);margin:0}h2{font-size:clamp(32px,4.2cqi,54px);margin:0 0 28px}h3{font-size:24px;letter-spacing:-.01em;margin:0 0 10px}
+p{margin:0 0 14px}a{color:var(--link);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}main:focus{outline:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:clamp(16px,4cqi,56px)}
+/* oldalmenü: a wiki mappái, bármilyen mélyen */
+#oldal{display:flex;flex-direction:column;min-height:100vh;container:oldal/inline-size;overflow-x:clip}
+aside{background:var(--side);color:#fff;--side:#073b37;z-index:9}
+.stick{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;padding:22px 0 0}
+aside a{color:inherit;text-decoration:none}.name{font-size:26px;padding:0 22px 16px}
+.find{padding:0 16px 14px}input{width:100%;height:46px;border:0;border-radius:99px;padding:0 20px;font:16px Figtree,system-ui,sans-serif;background:#ffffff1f;color:#fff;color-scheme:dark}
+input::placeholder{color:#d5f0e9}aside :focus-visible,.bar :focus-visible{outline-color:#fff;outline-offset:-2px}
+nav{flex:1;overflow-y:auto;padding:2px 10px 24px;scrollbar-color:#ffffff55 transparent;overscroll-behavior:contain}
+nav ul{list-style:none;margin:0;padding:0}main{flex:1}nav ul ul ul ul ul{margin-left:8px!important}nav ul ul{margin-left:19px;padding-left:5px;border-left:2px solid #ffffff26;margin-bottom:6px}
+.n{display:flex;align-items:flex-start;border-radius:12px}.n:hover{background:#ffffff14}
+.n a{flex:1;padding:8px 10px 8px 4px;font-size:15.5px;line-height:1.35;overflow-wrap:break-word;hyphens:auto}nav>ul>li>.n a{font-weight:700;font-size:17px}
+.n button,.n i{flex:none;width:28px;height:37px;padding:0;border:0;background:none;color:inherit;cursor:pointer;display:grid;place-items:center}nav>ul>li>.n button,nav>ul>li>.n>i{height:39px}
+.n button::before{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(-45deg);transition:transform .15s}.n button[aria-expanded=true]::before{transform:rotate(45deg)}
+.n i{cursor:default}.n i::before{content:'';width:6px;height:6px;border-radius:50%;background:#ffffff59}.n.x i::before{width:10px;height:10px;background:#ff5677}
+.n em{font:600 14px/37px Figtree,system-ui,sans-serif;padding-right:12px;color:#a9ded2}.n.x em{color:#ffb3c2}
+.n.on,.n.on:hover{background:var(--pale);color:#073b37}.n.on em{color:inherit}
+.all{border:0;background:none;color:#a9ded2;font:600 14px Figtree,system-ui,sans-serif;padding:14px 22px;text-align:left;cursor:pointer;border-top:1px solid #ffffff26}.all:hover{color:#fff}
+.bar,.veil{display:none}
+/* testtérkép */
+.hero{position:relative;overflow:hidden;background:var(--deep);color:#fff}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:16px;min-height:min(820px,100vh)}
+.say{position:relative;z-index:2;padding:clamp(36px,6cqi,84px) 0 40px}.say h1{margin-bottom:22px;font-size:clamp(42px,5cqi,68px)}.say p{font-size:19px;max-width:32ch;line-height:1.5}
+.hero .go{display:inline-block;background:var(--pale);color:var(--deep);font-weight:700;text-decoration:none;padding:13px 24px;border-radius:99px;margin-top:10px}
+.stage{position:relative;height:clamp(640px,100vh,820px)}
+.body-map{position:absolute;bottom:-4%;left:50%;height:100%;aspect-ratio:400/760;transform:translateX(-50%);overflow:visible}
+.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}.wires path{fill:none;stroke:#fff;stroke-width:2}.wires circle{fill:#fff}
+.chip{position:absolute;width:190px;transform:translateY(-50%);background:var(--pale);color:#0a2f2c;text-decoration:none;border-radius:16px;padding:11px 16px 12px;line-height:1.3;font-size:15px;box-shadow:0 0 0 4px var(--deep);transition:transform .18s}
+.chip b{display:block;font-size:20px;line-height:1.15;letter-spacing:-.01em}.chip.x{background:var(--red);color:#fff}.chip:hover{transform:translateY(-50%) scale(1.05)}
+/* szervek */
+.o{--c:#a9ded2;fill:var(--c);stroke:#e4faf3;stroke-width:3}.o.has{--c:#2fa394}.o.x{--c:var(--hot)}
+.o .l,.o .t{fill:none;stroke:var(--c);stroke-linecap:round;stroke-linejoin:round}.o .d{fill:none;stroke:#e4faf3;stroke-width:2;stroke-linecap:round}
+a .o{transition:opacity .18s}svg a:hover .o{opacity:.75}
+@media(prefers-reduced-motion:no-preference){.hero .o.x{animation:beat 1.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes beat{0%,55%,100%{transform:none}25%{transform:scale(1.07)}}.hero .o.x.wide{animation:none}}
+/* mezők */
+section.f{padding-block:clamp(48px,7cqi,96px)}.f:not(.tint,.life)+.f:not(.tint,.life){padding-top:0}.f.tint{background:var(--tint)}
+.mosaic{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
+.tile{display:flex;flex-direction:column;min-height:270px;padding:20px 22px 0;border-radius:22px;background:var(--tint);color:var(--ink);text-decoration:none;overflow:hidden;transition:transform .18s}
+.tile:hover{transform:translateY(-4px)}.tint .tile{background:var(--bg)}
+.tile.x,.tint .tile.x{background:var(--red);color:#fff}.tile .t1{font-weight:700;font-size:17px;line-height:1.25}.tile .t2{font-size:14px;opacity:.86;margin-top:3px}
+.big{font-size:58px;line-height:1;margin-top:16px;overflow-wrap:anywhere}.big.long{font-size:34px}.big small{font:600 17px Figtree,system-ui,sans-serif;letter-spacing:0;margin-left:6px}
+.tile svg{display:block;width:calc(100% + 44px);height:96px;margin:auto -22px 0}
+.tile .t3{font-size:14px;font-weight:600;margin-top:6px}
+.sp-band{fill:currentColor;opacity:.17}.sp-lim{stroke:currentColor;stroke-width:1.5;stroke-dasharray:5 4;opacity:.75}.sp-over{fill:var(--red);opacity:.85}.x .sp-over{fill:#fff;opacity:.6}.sp-line{fill:none;stroke:currentColor;stroke-width:3.5;stroke-linejoin:round}.sp-at{stroke:currentColor;stroke-width:2}
+.tile .strip{margin:auto 0 28px}
+.strip{display:block;position:relative;height:14px;border-radius:7px;background:color-mix(in srgb,currentColor 16%,transparent)}
+.strip i{position:absolute;inset-block:0;border-radius:7px;background:color-mix(in srgb,currentColor 42%,transparent)}.strip u{position:absolute;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:currentColor}
+.key{font-size:15px;color:var(--soft);margin:18px 0 0}
+.rows .path{font-size:14px;font-weight:600}.f h2 a{color:inherit;text-decoration:none}.f h2 a:hover{color:var(--link)}
+.more{display:inline-block;font-weight:700;margin-top:26px;font-size:18px}
+/* életút */
+.life{background:var(--deep);color:#fff}.life .track{display:flex;gap:0;overflow-x:auto;padding:0 max(clamp(16px,4cqi,56px),calc((100cqi - 1320px)/2 + 56px)) 14px;scroll-snap-type:x proximity;scrollbar-color:#ffffff66 transparent}
+.year{flex:0 0 min(330px,82cqi);scroll-snap-align:center;padding-right:28px}
+.yr{font-size:104px;line-height:.86;color:#2fa394;margin:0 0 18px;padding-bottom:20px;border-bottom:6px solid #2fa394;margin-right:-28px;font-variant-numeric:tabular-nums}
+.year:first-child .yr{color:var(--pale);border-color:var(--pale)}
+.year a{display:block;color:#fff;text-decoration:none;padding:9px 0;line-height:1.4}.year a:hover b{text-decoration:underline}.year b{display:block;font-size:18px}.year span{font-size:15px;color:#c5e9e0}
+/* áttekintés */
+.over{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:40px 56px}.over .first{grid-column:1/-1;font-size:clamp(22px,2.4cqi,30px);line-height:1.35;font-weight:500;max-width:40ch}
+.over ul,.body ul{padding-left:20px;margin:0 0 14px}.over li{margin-bottom:7px}
+/* listák */
+.rows{list-style:none;margin:0;padding:0}.rows a{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 24px;align-items:center;padding:18px 0;border-top:2px solid var(--line);color:inherit;text-decoration:none}
+.rows .in{grid-column:2}.rows a:not(:has(svg)) .in{grid-column:1/-1}.rows b{font:700 23px/1.2 Gabarito,system-ui,sans-serif;letter-spacing:-.01em}.rows a:hover b{color:var(--link)}.rows .in span{display:block;color:var(--soft);margin-top:3px;max-width:76ch}
+.rows svg{width:84px;height:84px;border-radius:50%;background:#179083}
+/* aloldal feje */
+.top{position:relative;overflow:hidden;background:var(--deep);color:#fff;padding-block:clamp(30px,4cqi,56px)}.top.x{background:var(--red)}
+.top .wrap{position:relative;z-index:1}.top a{color:#fff}.crumb{font-weight:600;font-size:16px;margin:0 0 16px}
+.top h1{font-size:clamp(38px,5.4cqi,72px);max-width:15ch;overflow-wrap:break-word;hyphens:auto;hyphenate-limit-chars:15 6 5}.top .lead{font-size:20px;line-height:1.45;max-width:46ch;margin:18px 0 0}.top.fig h1,.top.fig .lead{max-width:min(15em,43cqi)}
+.top .meta{font-size:15px;margin:14px 0 0;opacity:.9}
+.zoom{position:absolute;z-index:0;right:0;top:0;height:100%;width:50%;clip-path:ellipse(100% 120% at 100% 50%)}.top.x .zoom{--deep:#a50d2e}
+.top .now{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 14px;font:800 clamp(72px,11cqi,150px)/.95 Gabarito,system-ui,sans-serif;letter-spacing:-.04em;margin:26px 0 0}.now.long{font-size:clamp(44px,6cqi,80px)}.now small{font:600 22px Figtree,system-ui,sans-serif;letter-spacing:0}
+/* olvasó */
+.read{padding-block:clamp(36px,5cqi,64px) 72px}
+.body{overflow-wrap:break-word}.body>:not(.scroll){max-width:70ch}.body h1,.body h2{font-size:32px;margin:44px 0 14px}.body h3{margin:30px 0 8px}.body>:first-child{margin-top:0}
+.body li{margin-bottom:6px}.body blockquote{margin:18px 0;padding:14px 22px;background:var(--tint);border-radius:14px}.body code{background:var(--tint);padding:1px 6px;border-radius:5px}.body pre,.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}th,td{text-align:left;vertical-align:top;padding:11px 26px 11px 0;border-bottom:2px solid var(--line)}th{color:var(--soft);font-weight:600;white-space:nowrap}td:first-child{white-space:nowrap}td:last-child:not(:first-child){min-width:190px}
+.flag{color:var(--alert);font-weight:700}
+.chart{position:relative;margin:0 0 52px}.chart svg{display:block;width:100%;height:340px;touch-action:pan-y;overflow:visible}.chart text{font:600 15px Figtree,system-ui,sans-serif;fill:var(--soft)}.chart .now{font:800 24px Gabarito,system-ui,sans-serif;fill:var(--ink)}
+.mosaic+.rows{margin-top:28px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:22px 40px;margin:0 0 40px}.facts div{border-top:5px solid var(--link);padding-top:12px}.facts .bad{border-color:var(--alert)}.facts dt{color:var(--soft);font-size:16px}.facts dd{margin:2px 0 0;font:800 30px/1.15 Gabarito,system-ui,sans-serif;letter-spacing:-.02em}.facts dd small{display:block;font:500 16px/1.4 Figtree,system-ui,sans-serif;letter-spacing:0;margin-top:4px}
+.chart h3{margin:0 0 6px}.chart .dev{height:190px!important;margin-top:4px}.chart .lim{fill:var(--link);font-weight:700}.chart .pct{fill:var(--alert);font-weight:800;font-size:16px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-weight:600;font-size:15px;padding:8px 14px;border-radius:10px;transform:translate(-50%,calc(-100% - 16px));white-space:nowrap}
+.refs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:32px 56px;margin-top:56px;padding:30px 32px;background:var(--tint);border-radius:22px}.refs ul{margin:0;padding-left:20px}.refs li{margin-bottom:6px;overflow-wrap:anywhere}
+mark{background:var(--mark);color:inherit;border-radius:3px}
+footer{background:var(--deep);color:#d5f0e9;font-size:15px;padding-block:28px}footer p{margin:0;max-width:80ch}
+@container oldal (max-width:830px){
+.hero .wrap{display:block;min-height:0}.say{padding:36px 0 8px}.say p{max-width:44ch}
+.stage{height:max(560px,var(--need,0px))}.body-map{height:600px;bottom:-12px}}
+@media(max-width:940px){
+body{display:block}.bar{display:flex;position:sticky;top:0;z-index:6;align-items:center;gap:4px;background:#073b37;color:#fff;height:58px;padding:0 16px 0 6px}
+.bar button{width:48px;height:48px;border:0;background:none;color:inherit;display:grid;place-items:center;cursor:pointer}.bar button::before{content:'';width:24px;height:16px;border:solid currentColor;border-width:3px 0;background:linear-gradient(currentColor,currentColor) center/100% 3px no-repeat;border-radius:1px}
+.bar a{color:inherit;text-decoration:none;padding:0;font-size:23px}
+aside{position:fixed;inset:0 auto 0 0;width:min(340px,88vw);transform:translateX(-102%);visibility:hidden;transition:transform .22s,visibility .22s}.menu aside{transform:none;visibility:visible}
+.menu .veil{display:block;position:fixed;inset:0;background:#00201dcc;z-index:8;border:0;width:100%}.menu{overflow:hidden}.n a{padding-block:11px}.n button,.n i,nav>ul>li>.n button,nav>ul>li>.n>i{height:44px;width:36px}.n em{line-height:44px}}
+@media(prefers-reduced-motion:reduce){aside{transition:none!important}}
+@container oldal (max-width:600px){.stage{margin-inline:-8px}.body-map{height:520px}.chip{width:112px;padding:8px 8px 9px;font-size:13px;border-radius:12px}.chip b{font-size:14px}
+.mosaic{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile{min-height:224px;padding:15px 15px 0;border-radius:18px}.tile svg{width:calc(100% + 30px);margin-inline:-15px;height:74px}.big{font-size:42px}.big.long{font-size:23px}.big small{display:block;margin:4px 0 0;font-size:15px}
+.top.fig{display:flex;flex-direction:column;padding-bottom:0}.top.fig .wrap{width:100%}.zoom{position:static;order:2;width:100%;height:190px;margin-top:22px;clip-path:ellipse(75% 100% at 50% 100%)}.top.fig h1,.top.fig .lead{max-width:none}.rows svg{width:60px;height:60px}.rows a{gap:0 16px}.rows b{font-size:20px}.yr{font-size:84px}.chart svg{height:280px}.refs{padding:24px 20px}}
+@media print{body{display:block}aside,.bar,.hero,.life,.zoom{display:none}.top,.top.x,.tile.x{background:none;color:#000}.top a{color:#000}}
+</style>
+</head>
+<body>
+<aside id="oldalmenu"><div class="stick">
+<a class="name" href="#kezdolap">Egészség-wiki</a>
+<div class="find"><input id="kereso" type="search" placeholder="Keresés" aria-label="Keresés a wikiben" autocomplete="off"></div>
+<nav id="menu" aria-label="A wiki tartalma"></nav>
+<button class="all" id="mind" type="button">Minden mappa kinyitása</button>
+</div></aside>
+<button class="veil" id="fatyol" type="button" aria-label="Menü bezárása"></button>
+<div id="oldal">
+<div class="bar"><button id="menugomb" type="button" aria-label="Menü" aria-controls="oldalmenu" aria-expanded="false"></button><a class="name" href="#kezdolap">Egészség-wiki</a></div>
+<main id="tartalom" tabindex="-1"></main>
+<footer><div class="wrap"><p id="lablec"></p></div></footer>
+</div>
+<script type="application/json" id="adat">__ADAT__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('adat').textContent)
+const main = document.getElementById('tartalom'), menu = document.getElementById('menu'), box = document.getElementById('kereso')
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
+// karakterenként, hogy a találat helye az eredeti szövegben is ugyanott legyen
+const plain = s => Array.from(s.normalize('NFC'), c => { const p = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return p.length === c.length ? p : c }).join('')
+const day = s => /^\d{4}-\d\d-\d\d/.test(s ?? '') ? s.slice(0, 10).replace(/-/g, '. ') + '.' : 'ismeretlen dátum'
+// két labor címe gyakran egyforma, ezért a leletek mellé a dátum is kell
+const full = p => p.date && !p.title.includes(p.date) ? `${day(p.date)} ${p.title}` : p.title
+const byId = new Map(D.pages.map(p => [p.id, p]))
+// ---------- a wiki szerkezete ----------
+// A fa a mappákból épül, bármilyen mélyen. A megszokott mappák neve és sorrendje kötött, minden más utánuk jön.
+const KNOWN = { labs: 'Laborértékek', conditions: 'Diagnózisok', medications: 'Gyógyszerek', profile: 'Rólam', sources: 'Leletek', providers: 'Orvosok', analyses: 'Elemzések, tervek' }
+const groupOf = p => p.path.includes('/') ? p.path.split('/')[0] : ''
+const node = (path, up) => ({ path, id: path.replace(/\//g, '--'), up, kids: new Map(), page: null })
+const root = node('', null), nodes = new Map(), nodeOf = new Map()
+const child = (n, name) => { if (!n.kids.has(name)) { const c = node(n.path ? n.path + '/' + name : name, n); n.kids.set(name, c); nodes.set(c.id, c) } return n.kids.get(name) }
+for (const p of D.pages) {
+  if (p.id === 'overview' || p.id === 'timeline') continue
+  const n = p.path.split('/').reduce(child, root)
+  n.page = p; nodeOf.set(p, n)
+}
+// A mappa saját oldala: vele egynevű testvér (conditions/asztma.md + conditions/asztma/), vagy benne egy index, attekintes, overview.
+for (const n of [...nodes.values()]) for (const name of ['index', 'attekintes', 'overview']) {
+  const k = n.kids.get(name)
+  if (!n.page && k?.page && !k.kids.size) { n.page = k.page; nodeOf.set(k.page, n); n.kids.delete(name); nodes.delete(k.id) }
+}
+// Sok lelet egy szinten: évek szerint csoportosítva
+const src = root.kids.get('sources')
+if (src && src.kids.size > 12) for (const [name, k] of [...src.kids]) {
+  if (k.kids.size || !k.page) continue
+  const y = /^\d{4}/.exec(k.page.date ?? '')?.[0] ?? 'Dátum nélkül', g = child(src, 'ev-' + (y.length === 4 ? y : 'nelkul'))
+  g.label = y; src.kids.delete(name); g.kids.set(name, k); k.up = g
+}
+const nice = s => { const t = s.replace(/-/g, ' '); return t[0].toUpperCase() + t.slice(1) }
+const title = n => n.up === root && KNOWN[n.path] || n.label || n.page?.title || nice(n.path.split('/').pop())
+const kids = n => n.sorted ??= [...n.kids.values()].sort((a, b) =>
+  n === root ? rank(a) - rank(b) || title(a).localeCompare(title(b), 'hu')
+    : n.path.startsWith('sources') ? (b.label ?? b.page?.date ?? '').replace(/^\D.*/, '').localeCompare((a.label ?? a.page?.date ?? '').replace(/^\D.*/, ''))
+      : !!b.kids.size - !!a.kids.size || title(a).localeCompare(title(b), 'hu', { numeric: true }))
+const rank = n => { const i = Object.keys(KNOWN).indexOf(n.path); return i < 0 ? 99 : i }
+/** A csomópont alatti összes oldal, a sajátja nélkül. */
+const under = n => n.all ??= kids(n).flatMap(k => [...(k.page ? [k.page] : []), ...under(k)])
+const above = n => { const out = []; for (let x = n?.up; x && x !== root; x = x.up) out.unshift(x); return out }
+const href = n => '#' + (n.page?.id ?? n.id)
+const trail = n => above(n).map(x => `<a href="${href(x)}">${esc(title(x))}</a>`)
+
+// ---------- laborértékek ----------
+const num = s => Number(s.replace(',', '.'))
+function range(s) {
+  const t = String(s ?? '').replace(/\s+/g, '')
+  let m = /^(\d+(?:[.,]\d+)?)(?:-|–|—)(\d+(?:[.,]\d+)?)/.exec(t)
+  if (m && num(m[2]) > num(m[1])) return { lo: num(m[1]), hi: num(m[2]) }
+  if ((m = /^(?:<|≤|<=|max\.?)=?(\d+(?:[.,]\d+)?)/i.exec(t))) return { hi: num(m[1]) }
+  if ((m = /^(?:>|≥|>=|min\.?)=?(\d+(?:[.,]\d+)?)/i.exec(t))) return { lo: num(m[1]) }
+  return null
+}
+// A lelet saját jelzése az első; csak ha nincs, akkor számít a tartomány.
+function state(m) {
+  const f = (m.flag ?? '').trim()
+  if (/^(H|↑|\+|magas)/i.test(f)) return 'magas'
+  if (/^(L|↓|alacsony)/i.test(f)) return 'alacsony'
+  const r = range(m.range)
+  if (m.value == null || !r) return ''
+  return r.hi != null && m.value > r.hi ? 'magas' : r.lo != null && m.value < r.lo ? 'alacsony' : ''
+}
+function strip(m) {
+  const r = range(m.range)
+  if (m.value == null || !r) return '<span></span>'
+  let from = 25, to = 75, x
+  if (r.lo != null && r.hi != null) x = 25 + 50 * (m.value - r.lo) / (r.hi - r.lo)
+  else if (r.hi != null) { from = 0; to = 70; x = r.hi ? 70 * m.value / r.hi : 50 }
+  else { from = 30; to = 100; x = r.lo ? 30 * m.value / r.lo : 60 }
+  return `<span class="strip"><i style="left:${from}%;right:${100 - to}%"></i><u style="left:${Math.min(98, Math.max(2, x))}%"></u></span>`
+}
+const last = p => p.labs[p.labs.length - 1]
+const isLab = p => !!p.labs?.length
+const labs = D.pages.filter(isLab).sort((a, b) => !!state(last(b)) - !!state(last(a)) || last(b).date.localeCompare(last(a).date) || a.title.localeCompare(b.title, 'hu'))
+const off = p => isLab(p) && !!state(last(p))
+const long = s => String(s).length > 6 ? ' long' : ''
+
+// ---------- trend és eltérés ----------
+const same = (a, b) => a.replace(/\s/g, '').toLowerCase() === b.replace(/\s/g, '').toLowerCase()
+/** Az egymással összevethető mérések: szám, és ugyanaz a mértékegység, mint a legutóbbié. */
+const series = p => p.series ??= p.labs.filter(m => m.value != null && same(m.unit, last(p).unit)).map(m => ({ ...m, t: Date.parse(m.date), r: range(m.range) }))
+const digits = m => (/[.,](\d+)/.exec(m.raw)?.[1] ?? '').length
+const dec = (v, d) => v.toFixed(d).replace('-', '–').replace('.', ',')
+const signed = (v, d) => (v > 0 ? '+' : '') + dec(v, d)
+const pct = v => signed(v * 100, Math.abs(v) < .01 && v ? 1 : 0) + '%'
+/** Mennyivel lépi túl a saját leletének határát, a határ arányában; tartományon belül 0, tartomány nélkül null. */
+const deviation = m => !m.r ? null : m.r.hi != null && m.value > m.r.hi ? m.r.hi ? (m.value - m.r.hi) / m.r.hi : null : m.r.lo != null && m.value < m.r.lo ? (m.value - m.r.lo) / m.r.lo : 0
+/** Sáv, határvonalak és a határon túli terület. Minden mérésnél a saját leletének tartománya számít, a váltás két mérés között félúton van. */
+function limits(pts, X, Y, x0, x1, y0, y1) {
+  const at = pts.map(m => X(m.t)), out = { band: '', lines: '', over: '' }
+  pts.forEach((m, i) => {
+    if (!m.r) return
+    const a = i ? (at[i - 1] + at[i]) / 2 : x0, b = i < pts.length - 1 ? (at[i] + at[i + 1]) / 2 : x1
+    const top = m.r.hi != null ? Y(m.r.hi) : y0, low = m.r.lo != null ? Y(m.r.lo) : y1
+    out.band += `M${a} ${top}H${b}V${low}H${a}Z`
+    const va = i ? (Y(pts[i - 1].value) + Y(m.value)) / 2 : Y(m.value), vb = i < pts.length - 1 ? (Y(m.value) + Y(pts[i + 1].value)) / 2 : Y(m.value)
+    const line = [...(i ? [[a, va]] : []), [at[i], Y(m.value)], ...(i < pts.length - 1 ? [[b, vb]] : [])]
+    for (const [lim, sign] of [[m.r.hi, 1], [m.r.lo, -1]]) {
+      if (lim == null) continue
+      const y = Y(lim), past = q => (y - q[1]) * sign > 0, shape = []
+      out.lines += `M${a} ${y}H${b}`
+      line.forEach((q, j) => {
+        const prev = line[j - 1]
+        if (prev && past(prev) !== past(q)) shape.push([prev[0] + (q[0] - prev[0]) * (y - prev[1]) / (q[1] - prev[1]), y])
+        if (past(q)) { if (!shape.length) shape.push([q[0], y]); shape.push(q); if (j === line.length - 1) shape.push([q[0], y]) }
+      })
+      if (shape.length > 2) out.over += 'M' + shape.map(q => q.join(' ')).join('L') + 'Z'
+    }
+  })
+  return out
+}
+function facts(p) {
+  const pts = series(p)
+  if (pts.length < 2) return ''
+  const e = pts[pts.length - 1], prev = pts[pts.length - 2], first = pts[0], u = esc(e.unit)
+  const step = (label, from) => { const d = Math.max(digits(e), digits(from)), v = e.value - from.value; return `<div><dt>${label}</dt><dd>${+v.toFixed(d) ? signed(v, d) + ' ' + u : 'nem változott'}<small>${from.value && +v.toFixed(d) ? pct(v / Math.abs(from.value)) + ', ' : ''}${esc(from.raw)} → ${esc(e.raw)}</small></dd></div>` }
+  const dv = deviation(e), out = pts.filter(m => deviation(m)).length, known = pts.filter(m => deviation(m) != null).length
+  const lim = dv > 0 ? e.r.hi : dv < 0 ? e.r.lo : null, d = lim == null ? 0 : Math.max(digits(e), (String(lim).split('.')[1] ?? '').length)
+  return `<dl class="facts">${step(`Az előző mérés óta (${day(prev.date)})`, prev)}${pts.length > 2 ? step(`Az első mérés óta (${day(first.date)})`, first) : ''}${dv == null ? '' : `<div${dv ? ' class="bad"' : ''}><dt>A határértékhez képest</dt><dd>${dv ? `${dec(Math.abs(e.value - lim), d)} ${u}, ${pct(Math.abs(dv)).replace('+', '')}` : 'tartományban'}<small>${dv ? `a${dv > 0 ? ' felső' : 'z alsó'} határ ${dv > 0 ? 'felett' : 'alatt'}. ` : ''}${known} mérésből ${out} esett kívül</small></dd></div>`}</dl>`
+}
+
+// ---------- testtérkép ----------
+// A rajz egy 400×760-as mezőben van, a néző felől nézve: a máj balra, a szív kissé jobbra esik.
+const HALF = 'M200 14C236 14 253 38 252 74C252 98 245 116 233 129C230 140 231 150 235 157C246 168 268 173 288 181C313 191 325 210 329 240C334 282 340 322 351 360C361 398 369 436 377 474C384 494 390 512 386 530C383 545 374 552 367 543C358 531 351 512 347 490C337 452 321 414 312 376C305 344 299 316 292 290C290 322 283 352 281 384C280 414 291 444 298 480C308 540 306 620 298 760L212 760C211 700 208 640 200 588Z'
+const BODY = `<path d="${HALF}"/><path d="${HALF}" transform="matrix(-1 0 0 1 400 0)"/><path d="M196 20h8v560h-8z"/>`
+const DRAW = {
+csont:`<g class=l stroke-width=7><path d="M200 172V470" stroke-dasharray="9 4"/><path d="M296 212C306 262 318 312 332 366M338 380C348 418 356 450 364 486M104 212C94 262 82 312 68 366M62 380C52 418 44 450 36 486"/><path d="M252 548C258 610 256 690 252 760M148 548C142 610 144 690 148 760"/></g><path d="M200 488C222 470 262 468 280 484C284 512 268 536 250 548C236 540 222 528 212 520H188C178 528 164 540 150 548C132 536 116 512 120 484C138 468 178 470 200 488Z"/>`,
+ver:`<g class=l stroke-width=4><path d="M206 300V470C206 500 236 520 240 560C246 620 240 690 238 760M206 470C204 500 166 520 160 560C154 620 160 690 162 760"/><path d="M210 236C236 204 272 198 288 226C300 280 312 330 326 376C340 420 350 460 356 502M202 236C176 204 128 198 112 226C100 280 88 330 74 376C60 420 50 460 44 502M212 232C216 200 216 160 222 112M196 232C190 200 186 160 178 112"/></g>`,
+agy:`<path d="M198 32C176 28 158 44 157 66C156 86 170 96 184 95C190 104 197 102 198 94ZM202 32C224 28 242 44 243 66C244 86 230 96 216 95C210 104 203 102 202 94Z"/><path class=d d="M186 42C178 48 182 56 172 58M188 66C180 70 184 80 172 82M214 42C222 48 218 56 228 58M212 66C220 70 216 80 228 82"/>`,
+pajzsmirigy:`<path d="M198 164C188 146 176 146 175 158C174 172 184 184 194 180C198 178 202 178 206 180C216 184 226 172 225 158C224 146 212 146 202 164Z"/>`,
+tudo:`<path d="M190 206C168 200 146 240 138 284C132 316 132 336 142 338C158 338 174 326 186 322C192 300 192 240 190 206Z"/><path d="M212 206C234 200 256 240 264 284C270 316 270 336 260 338C246 338 238 330 232 322C240 300 226 272 212 262Z"/><path class=d d="M188 236C176 252 164 268 158 296M176 254C178 272 176 290 172 304M216 232C232 246 242 266 248 294"/>`,
+sziv:`<path d="M206 262C196 264 186 276 188 294C191 316 216 334 238 342C246 324 246 298 236 280C228 266 216 260 206 262Z"/><path d="M200 266C198 248 200 240 208 238C222 236 226 246 224 262L214 264C214 254 210 250 209 264Z"/><path class=d d="M214 276C220 292 226 308 234 326M221 294C214 298 208 298 203 304"/>`,
+maj:`<path d="M134 356C144 342 190 340 246 354C250 362 232 372 214 378C196 388 172 408 148 412C132 410 126 380 134 356Z"/><path class=d d="M204 350C200 362 200 372 204 380"/>`,
+epeholyag:`<path d="M176 398C186 394 194 402 192 414C190 428 178 432 173 422C170 412 170 402 176 398Z"/>`,
+gyomor:`<path d="M236 346C240 356 238 366 232 374C258 344 280 358 276 386C272 414 240 424 216 414C208 410 208 402 216 400C232 400 230 376 228 350Z"/>`,
+hasnyalmirigy:`<path d="M182 430C194 414 216 424 236 418C250 414 262 406 272 410C276 420 262 432 242 436C222 440 204 440 194 450C184 454 176 442 182 430Z"/>`,
+vese:`<path d="M150 422C136 418 126 436 130 454C134 470 150 474 156 464C160 456 150 452 152 442C156 434 160 426 150 422Z"/><path d="M256 426C270 422 280 440 276 458C272 474 256 478 250 468C246 460 256 456 254 446C250 438 246 430 256 426Z"/>`,
+bel:`<path class=t stroke-width=15 d="M160 530C146 520 148 496 152 482C172 474 228 474 248 482C254 500 252 520 240 530"/><path class=t stroke-width=11 d="M174 498H224C234 498 234 512 224 512H178C168 512 168 526 178 526H222"/>`,
+holyag:`<path d="M200 544C216 540 226 552 224 566C222 580 210 584 200 584C190 584 178 580 176 566C174 552 184 540 200 544Z"/>`}
+// név, a jelölés helye, melyik oldalra kerül a felirat, és mely szavak tartoznak hozzá (ékezet nélkül); az első találat számít
+const ORGANS = [
+  ['hasnyalmirigy', 'Hasnyálmirigy', 262, 422, 1, /vercukor|glukoz|hba1c|inzulin|diabet|cukorbeteg|amilaz|lipaz|c-peptid|hasnyal|metformin/],
+  ['pajzsmirigy', 'Pajzsmirigy', 178, 166, -1, /\btsh\b|\bf?t[34]\b|pajzsmirigy|tiroxin|anti-tpo/],
+  ['epeholyag', 'Epehólyag', 184, 412, -1, /\bepe/],
+  ['holyag', 'Hólyag, vizelet', 216, 562, 1, /vizelet|hugyut|holyag|prosztata|\bpsa\b/],
+  ['vese', 'Vese', 142, 446, -1, /kreatinin|gfr|karbamid|\burea|hugysav|\bvese|natrium|kalium|klorid/],
+  ['maj', 'Máj', 150, 376, -1, /\b(alt|ast|got|gpt|asat|alat|ggt|gamma-?gt|alp)\b|bilirubin|alkalikus|\bmaj(?!us)|hepat|albumin|osszfeherje/],
+  ['csont', 'Csontok, ízületek', 98, 262, -1, /d-?3?[- ]vitamin|kalcium|foszfat|magnezium|csont|oszteo|osteo|izulet|gerinc|porckorong|arthr|artr|\bterd|csipo/],
+  ['sziv', 'Szív, erek', 226, 304, 1, /koleszterin|\b(ldl|hdl|bnp)\b|triglicerid|vernyomas|hypertoni|hipertoni|\bsziv|kardio|troponin|aritmia|ritmuszavar|pitvar|koszoru|lipid|sztatin|statin|pril\b|szartan/],
+  ['ver', 'Vér, immunitás', 322, 366, 1, /hemoglobin|vorosver|feherver|\b(vvt|fvs|wbc|rbc|mcv|mchc?|crp|inr)\b|hematokrit|trombocit|thrombocyt|ferritin|\bvas\b|transzferrin|sullyedes|anemi|vashiany|neutrofil|limfocit|verkep|b12|folsav|immun|allergi/],
+  ['tudo', 'Tüdő', 160, 262, -1, /\btudo|asztma|copd|horgo|legut|leguti/],
+  ['gyomor', 'Gyomor', 266, 372, 1, /gyomor|reflux|gastr|gasztr|helicobacter|nyelocso/],
+  ['bel', 'Bélrendszer', 244, 506, 1, /\bbel(ek|rendszer)?\b|vastagbel|colon|kolono|crohn|coeliak|coliak|szeklet|aranyer/],
+  ['agy', 'Agy, idegrendszer', 228, 62, 1, /\bagy\b|agyi|migren|fejfaj|stroke|epilep|szorong|depress|neurol|alvas/],
+].map(([id, name, x, y, side, re]) => ({ id, name, x, y, side, re, pages: [] }))
+// a kivágat közepe és sugara az aloldalak fejében és a listákban
+const VIEW = { hasnyalmirigy: [226, 430, 56], pajzsmirigy: [200, 166, 46], epeholyag: [184, 412, 36], holyag: [200, 565, 46], vese: [203, 448, 76], maj: [188, 376, 72], csont: [200, 516, 98], sziv: [214, 294, 60], ver: [200, 330, 130], tudo: [200, 272, 86], gyomor: [244, 382, 50], bel: [200, 500, 66], agy: [200, 64, 66] }
+const view = (o, k) => { const [x, y, r] = VIEW[o.id]; return `${x - r * k} ${y - r * k} ${2 * r * k} ${2 * r * k}` }
+const organOf = new Map()
+for (const p of D.pages) {
+  if (['', 'sources', 'providers', 'profile', 'analyses'].includes(groupOf(p))) continue
+  const o = ORGANS.find(o => o.re.test(plain(p.title))) ?? (isLab(p) ? null : ORGANS.find(o => o.re.test(plain(p.summary))))
+  if (o) { o.pages.push(p); organOf.set(p, o) }
+}
+for (const o of ORGANS) { o.labs = labs.filter(p => o.pages.includes(p)); o.bad = o.labs.filter(off) }
+const cls = o => `o${o.pages.length ? ' has' : ''}${o.bad.length ? ' x' : ''}${o.id === 'csont' || o.id === 'ver' ? ' wide' : ''}`
+const ORDER = Object.keys(DRAW)
+const aura = list => list.map(([w, c]) => `<g fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round">${BODY}</g>`).join('')
+const drawing = (links) => ORDER.map(k => { const o = ORGANS.find(o => o.id === k), g = `<g class="${cls(o)}">${DRAW[k]}</g>`; return links && o.pages.length ? `<a href="#szerv-${k}" tabindex="-1" aria-hidden="true">${g}</a>` : g }).join('')
+const zoom = (o, bad) => `<svg class="zoom" viewBox="${view(o, 1.25)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${aura(bad ? [[210, '#c40f37'], [110, '#b80d32']] : [[210, '#0e645d'], [110, '#138076']])}<g fill="#e4faf3">${BODY}</g>${ORDER.map(k => `<g class="o${k === o.id ? bad ? ' x' : ' has' : ''}">${DRAW[k]}</g>`).join('')}</svg>`
+const thumb = (o) => `<svg viewBox="${view(o, 1.1)}" aria-hidden="true"><g fill="#e4faf3">${BODY}</g><g class="${cls(o).replace(' has', '')} has">${DRAW[o.id]}</g></svg>`
+
+function hero() {
+  const bad = labs.filter(off), seen = ORGANS.filter(o => o.pages.length)
+  const title = bad.length ? `${bad.length} értéked tér el a tartománytól` : labs.length ? 'Minden friss értéked a tartományban van' : 'A te egészséged, egy helyen'
+  const names = bad.slice(0, 3).map(p => p.title.replace(/\s*\(.*\)/, ''))
+  return `<section class="hero"><div class="wrap"><div class="say"><h1>${title}</h1>
+<p>${bad.length ? `${esc(names.join(', '))}${bad.length > 3 ? ` és még ${bad.length - 3}` : ''}. Koppints egy szervre, és megnézheted, mi tartozik hozzá.` : seen.length ? 'Koppints egy szervre, és megnézheted, mi tartozik hozzá.' : 'Ahogy gyűlnek a leletek, itt jelennek meg az értékeid.'}</p>
+${labs.length ? '<a class="go" href="#labs">Összes laborérték</a>' : ''}</div>
+<div class="stage" id="terkep"><svg class="body-map" viewBox="0 0 400 760" role="img" aria-label="Testtérkép. A szervekhez tartozó értékek a feliratokon olvashatók.">${aura([[620, '#0c5852'], [440, '#0e645d'], [290, '#107169'], [170, '#138076'], [80, '#179083']])}<g fill="#e4faf3">${BODY}</g>${drawing(true)}</svg><svg class="wires" aria-hidden="true"></svg>
+${seen.map(o => `<a class="chip${o.bad.length ? ' x' : ''}" href="#szerv-${o.id}" data-o="${o.id}"><b>${o.name}</b>${o.bad.length ? esc(`${last(o.bad[0]).raw} ${last(o.bad[0]).unit}, ${state(last(o.bad[0]))}`) + (o.bad.length > 1 ? ` +${o.bad.length - 1}` : '') : o.labs.length ? 'tartományban' : esc(`${o.pages.length} oldal`)}</a>`).join('')}</div></div></section>`
+}
+/** A feliratok a két szélen, egymást nem takarva, vonallal a szervhez kötve. */
+function place() {
+  const st = document.getElementById('terkep')
+  if (!st) return
+  const map = st.querySelector('.body-map'), W = st.clientWidth
+  const chips = [...st.querySelectorAll('.chip')].map(el => ({ el, o: ORGANS.find(o => o.id === el.dataset.o), h: el.offsetHeight }))
+  const sum = side => chips.filter(c => c.o.side === side).reduce((n, c) => n + c.h + 10, 20)
+  st.style.setProperty('--need', Math.max(sum(1), sum(-1)) + 'px')
+  const H = st.clientHeight, a = st.getBoundingClientRect(), b = map.getBoundingClientRect(), k = b.height / 760
+  let wires = ''
+  for (const side of [-1, 1]) {
+    const col = chips.filter(c => c.o.side === side).map(c => ({ ...c, x: b.left - a.left + c.o.x * k, y: b.top - a.top + c.o.y * k })).sort((p, q) => p.y - q.y)
+    let floor = 10
+    for (const c of col) { c.top = Math.max(floor, c.y - c.h / 2); floor = c.top + c.h + 10 }
+    let ceil = H - 10
+    for (const c of [...col].reverse()) { c.top = Math.min(c.top, ceil - c.h); ceil = c.top - 10 }
+    for (const c of col) {
+      const w = c.el.offsetWidth, gap = Math.max(0, Math.min(W / 2 - 215 * k - w, 60)), x = side < 0 ? gap : W - w - gap, y = c.top + c.h / 2, from = side < 0 ? x + w : x
+      c.el.style.left = x + 'px'; c.el.style.top = y + 'px'
+      wires += `<path d="M${from} ${y}C${(from + c.x) / 2} ${y} ${(from + c.x) / 2} ${c.y} ${c.x} ${c.y}" stroke="#0a4f4a" style="stroke:#0a4f4a"/><circle cx="${c.x}" cy="${c.y}" r="5" style="fill:#0a4f4a"/>`
+    }
+  }
+  st.querySelector('.wires').innerHTML = wires
+}
+
+// ---------- csempék, listák ----------
+function spark(p, date) {
+  const pts = series(p)
+  if (pts.length < 2) return strip(p.labs.find(m => m.date === date) ?? last(p))
+  const lims = pts.flatMap(m => m.r ? [m.r.lo, m.r.hi].filter(v => v != null) : []), v = [...pts.map(m => m.value), ...lims]
+  const lo = Math.min(...v), hi = Math.max(...v), t0 = pts[0].t, t1 = pts[pts.length - 1].t
+  const X = t => 300 * (t - t0) / (t1 - t0 || 1), Y = x => hi === lo ? 48 : 10 + 70 * (hi - x) / (hi - lo), l = limits(pts, X, Y, 0, 300, 0, 96), at = pts.find(m => m.date === date)
+  return `<svg viewBox="0 0 300 96" preserveAspectRatio="none" aria-hidden="true"><path class="sp-band" d="${l.band}"/><path class="sp-over" d="${l.over}"/><path class="sp-lim" vector-effect="non-scaling-stroke" d="${l.lines}"/>${at ? `<path class="sp-at" vector-effect="non-scaling-stroke" d="M${Math.min(299, Math.max(1, X(at.t)))} 0V96"/>` : ''}<path class="sp-line" vector-effect="non-scaling-stroke" d="M${pts.map(m => X(m.t) + ' ' + Y(m.value)).join('L')}"/></svg>`
+}
+/** Változás az előző összevethető mérés óta. */
+function change(p, m) {
+  const pts = series(p), i = pts.findIndex(x => x.date === m.date && x.raw === m.raw)
+  if (i < 1) return ''
+  const d = Math.max(digits(pts[i]), digits(pts[i - 1])), v = +(pts[i].value - pts[i - 1].value).toFixed(d)
+  return `<span class="t3">${v ? `${signed(v, d)} az előző óta` : 'nem változott'}</span>`
+}
+/** Dátummal: a leletben mért érték, a grafikonon jelölve; anélkül a legutóbbi. */
+const tiles = (list, date) => `<div class="mosaic">${list.map(p => { const m = p.labs.find(m => m.date === date) ?? last(p), s = state(m); return `<a class="tile${s ? ' x' : ''}" href="#${p.id}"><span class="t1">${esc(p.title)}</span><span class="t2">${day(m.date)}${s ? ` ${s}` : ''}</span><span class="big${long(m.raw)}">${esc(m.raw)}<small>${esc(m.unit)}</small></span>${change(p, m)}${spark(p, date)}</a>` }).join('')}</div>`
+const KEY = 'A szaggatott vonal az alsó és felső határérték, köztük a referenciatartomány. A kiemelt terület azt mutatja, mikor és mennyire lépte túl az érték a határt.'
+const rows = (list, path) => `<ul class="rows">${list.map(p => { const o = isLab(p) ? null : organOf.get(p); return `<li><a href="#${p.id}">${o ? thumb(o) : ''}<div class="in"><b>${esc(p.title)}</b><span>${p.date ? day(p.date) + ' ' : ''}${esc(p.summary)}</span>${path ? where(p) : ''}</div></a></li>` }).join('')}</ul>`
+// melyik mappában van
+const where = p => { const a = above(nodeOf.get(p)); return a.length ? `<span class="path">${a.map(x => esc(title(x))).join(' / ')}</span>` : '' }
+const mixed = list => { const l = list.filter(isLab), o = list.filter(p => !isLab(p)); return (l.length ? tiles(l.sort((a, b) => labs.indexOf(a) - labs.indexOf(b))) : '') + (o.length ? rows(o) : '') }
+const field = (title, inner, c = '') => `<section class="f ${c}"><div class="wrap">${title ? `<h2>${title}</h2>` : ''}${inner}</div></section>`
+const top = (o, bad, crumb, title, rest = '') => `<div class="top${bad ? ' x' : ''}${o ? ' fig' : ''}">${o ? zoom(o, bad) : ''}<div class="wrap">${crumb ? `<p class="crumb">${crumb}</p>` : ''}<h1>${title}</h1>${rest}</div></div>`
+
+// ---------- nézetek ----------
+function life() {
+  const docs = src ? under(src).filter(p => /^\d{4}/.test(p.date ?? '')).sort((a, b) => b.date.localeCompare(a.date)) : []
+  const years = [...new Set(docs.map(p => p.date.slice(0, 4)))]
+  if (!years.length) return ''
+  return `<section class="f life"><div class="wrap"><h2>${years.length > 1 ? `${years[0] - years[years.length - 1] + 1} év a leleteidben` : 'A leleteid'}</h2></div><div class="track" tabindex="0" role="group" aria-label="Leletek évek szerint">${years.map(y => {
+    const list = docs.filter(p => p.date.startsWith(y))
+    return `<div class="year"><div class="yr">${y}</div>${list.slice(0, 5).map(p => `<a href="#${p.id}"><b>${esc(p.title)}</b><span>${day(p.date).slice(6)} ${esc(p.summary)}</span></a>`).join('')}${list.length > 5 ? `<a href="#sources"><b>és még ${list.length - 5} lelet</b></a>` : ''}</div>`
+  }).join('')}</div>${byId.has('timeline') ? '<div class="wrap"><a class="more" style="color:#fff" href="#timeline">Részletes idővonal</a></div>' : ''}</section>`
+}
+/** Az áttekintő oldal fejezetei egymás mellé kerülnek. */
+function overview(p) {
+  const box = document.createElement('div'); box.innerHTML = p.html
+  let cur = document.createElement('div'); cur.className = 'first'
+  const out = [cur]
+  for (const n of [...box.childNodes]) { if (/^H[12]$/.test(n.nodeName)) { cur = document.createElement('div'); out.push(cur); const h = document.createElement('h3'); h.innerHTML = n.innerHTML; cur.append(h) } else cur.append(n) }
+  return `<div class="over">${out.filter(d => d.textContent.trim()).map(d => d.outerHTML).join('')}</div>`
+}
+function home() {
+  const over = byId.get('overview'), bad = labs.filter(off), shown = labs.slice(0, Math.max(8, Math.min(12, bad.length)))
+  const doubt = D.pages.filter(p => p.html.includes('⚠'))
+  return hero() + (labs.length ? field('Így alakultak az értékeid', tiles(shown) + `<p class="key">A piros csempék legutóbbi mérése a referenciatartományon kívül esik. ${KEY}</p>${labs.length > shown.length ? `<a class="more" href="#labs">Mind a ${labs.length} laborérték</a>` : ''}`) : '')
+    + life() + (over ? field(esc(over.title), overview(over)) : '')
+    + (doubt.length ? field('Ezt még tisztázni kell', rows(doubt, true), 'tint') : '')
+}
+/** Mappa: előbb a közvetlen oldalai, aztán almappánként a többi. */
+function inside(n) {
+  const own = kids(n).filter(k => !k.kids.size).map(k => k.page), subs = kids(n).filter(k => k.kids.size)
+  return { own, subs: subs.map(k => { const list = [...(k.page ? [k.page] : []), ...under(k)]; return field(`<a href="${href(k)}">${esc(title(k))}</a>`, mixed(list.slice(0, 12)) + (list.length > 12 ? `<a class="more" href="${href(k)}">Mind a ${list.length} oldal</a>` : '')) }).join('') }
+}
+function folder(n) {
+  const { own, subs } = inside(n)
+  return top(null, false, trail(n).join(' / '), esc(title(n)), `<p class="lead">${under(n).length} oldal</p>`) + (own.length ? field('', mixed(own)) : '') + subs
+}
+function organ(o) {
+  const part = (key, title) => { const l = o.pages.filter(p => groupOf(p) === key && !isLab(p)); return l.length ? field(title, rows(l)) : '' }
+  return top(o, !!o.bad.length, '<a href="#kezdolap">Testtérkép</a>', o.name, `<p class="lead">${o.bad.length ? `${o.bad.length} érték a referenciatartományon kívül.` : o.labs.length ? 'A legutóbbi értékek a referenciatartományban vannak.' : 'Laborérték nem tartozik ide.'}</p><p class="meta">A besorolás tájékoztató: segít eligazodni, nem jelent diagnózist.</p>`)
+    + (o.labs.length ? field('Laborértékek', tiles(o.labs)) : '') + part('conditions', 'Diagnózisok') + part('medications', 'Gyógyszerek') + part('labs', 'Egyéb labor')
+    + (l => l.length ? field('További oldalak', rows(l, true)) : '')(o.pages.filter(p => !['labs', 'conditions', 'medications'].includes(groupOf(p))))
+}
+/** A leletből származó laborértékek: közös forrás és a lelet napja. */
+const measured = p => { const ids = new Set(p.sources.map(x => x[0])); return labs.filter(l => l.sources.some(x => ids.has(x[0])) && l.labs.some(m => m.date === p.date)) }
+function page(p) {
+  const n = nodeOf.get(p), more = n?.kids.size ? inside(n) : null
+  const cited = new Map()
+  for (const [id, nr] of p.sources) cited.set(id, [...(cited.get(id) ?? []), ...(nr ? [nr] : [])])
+  const refs = [...cited].map(([id, ns]) => {
+    const s = D.sources[id]
+    if (!s) return ''
+    const doc = byId.get(s.page), nums = s.note ? '' : [...new Set(ns)].sort((a, b) => a - b).join(', ')
+    const name = doc && doc !== p ? `<a href="#${doc.id}">${esc(full(doc))}</a>` : esc(s.label)
+    const file = s.file && location.protocol === 'file:' ? ` <a href="${esc(s.file)}" target="_blank">eredeti megnyitása</a>` : ''
+    return `<li>${name}${nums ? `, ${nums}. oldal` : ''}${file}</li>`
+  }).join('')
+  const back = p.back.filter(id => byId.has(id)).map(id => `<li><a href="#${id}">${esc(full(byId.get(id)))}</a></li>`).join('')
+  const o = organOf.get(p), m = isLab(p) ? last(p) : null, s = m ? state(m) : ''
+  const crumb = [...(n ? trail(n) : ['<a href="#kezdolap">Kezdőlap</a>']), ...(o ? [`<a href="#szerv-${o.id}">${o.name}</a>`] : [])].join(' / ')
+  const when = `<p class="meta">${p.date ? `A lelet dátuma: ${day(p.date)} ` : ''}${m ? `Legutóbbi mérés: ${day(m.date)} ` : ''}${p.updated ? `Frissítve: ${day(p.updated)}` : ''}</p>`
+  return top(o, !!s, crumb, esc(p.title), (m ? `<div class="now${long(m.raw)}">${esc(m.raw)}<small>${esc(m.unit)}${s ? `, ${s}` : ''}</small></div>` : `<p class="lead">${esc(p.summary)}</p>`) + when)
+    + `<div class="wrap read">${isLab(p) ? facts(p) + (series(p).length > 1 ? '<div class="chart" id="abra"></div>' : '') : ''}<div class="body">${p.html}</div>
+${refs || back ? `<section class="refs">${refs ? `<div><h3>Honnan tudjuk</h3><ul>${refs}</ul></div>` : ''}${back ? `<div><h3>Itt is szerepel</h3><ul>${back}</ul></div>` : ''}</section>` : ''}</div>${p.date && measured(p).length ? field('Ebben a leletben mért értékek', tiles(measured(p), p.date) + `<p class="key">A függőleges vonal ezt a leletet jelöli. ${KEY}</p>`) : ''}${more ? (more.own.length ? field('Ehhez tartozik', mixed(more.own), 'tint') : '') + more.subs : ''}`
+}
+
+// ---------- grafikon ----------
+function chart(el, p) {
+  const pts = series(p), all = p.labs, e = pts[pts.length - 1], unit = e.unit
+  const W = el.clientWidth, H = W < 600 ? 300 : 380, L = 56, R = W < 600 ? 14 : 150, T = 44, B = 38
+  const lims = pts.flatMap(m => m.r ? [m.r.lo, m.r.hi].filter(v => v != null) : []), ys = [...pts.map(m => m.value), ...lims]
+  let lo = Math.min(...ys), hi = Math.max(...ys)
+  const step = (d => { const e = 10 ** Math.floor(Math.log10(d)); return [1, 2, 5, 10].map(k => k * e).find(k => k >= d) })((hi - lo || Math.abs(hi) || 1) / 3)
+  const min = lo, max = hi
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (hi === lo) hi += step
+  // egyoldalú tartománynál (< 3,0) is látsszon valami a sávból
+  if (e.r && e.r.lo == null && e.r.hi === min && lo === min && lo > 0) lo = Math.max(0, lo - step)
+  if (e.r && e.r.hi == null && e.r.lo === max && hi === max) hi += step
+  const t0 = pts[0].t, t1 = e.t, X = v => t1 === t0 ? (L + W - R) / 2 : L + 14 + (W - L - R - 28) * (v - t0) / (t1 - t0), Y = v => T + (H - T - B) * (hi - v) / (hi - lo)
+  const fmt = v => String(+v.toFixed(6)).replace('.', ',')
+  const l = limits(pts, X, Y, L, W - R, T, H - B)
+  let axis = '', edge = -99
+  const y0 = +pts[0].date.slice(0, 4), y1 = +e.date.slice(0, 4), ticks = h => { let s = ''; edge = -99
+    if (y1 - y0 < 2) pts.forEach(m => { const x = X(m.t); if (x - edge > 96) { s += `<text x="${Math.max(44, Math.min(x, W - 44))}" y="${h - 8}" text-anchor="middle">${day(m.date)}</text>`; edge = x } })
+    else for (let y = y0 + 1; y <= y1; y++) { const x = X(Date.parse(y + '-01-01')); if (x - edge > 48) { s += `<line x1="${x}" x2="${x}" y1="${h - B}" y2="${h - B + 5}" stroke="var(--soft)"/><text x="${x}" y="${h - 8}" text-anchor="middle">${y}</text>`; edge = x } }
+    return s }
+  for (let v = lo; v <= hi + step / 2; v += step) axis += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 10}" y="${Y(v) + 5}" text-anchor="end">${fmt(v)}</text>`
+  // a határok neve széles képernyőn a grafikon mellett áll, telefonon fölötte, hogy ne takarja a vonalat
+  const wide = R > 100, name = (v, w) => v == null || !wide ? '' : `<text class="lim" x="${W - R + 10}" y="${Y(v) + 5}">${w} határ ${fmt(v)}</text>`
+  const named = !wide && e.r ? [e.r.lo != null && `alsó határ ${fmt(e.r.lo)}`, e.r.hi != null && `felső határ ${fmt(e.r.hi)}`].filter(Boolean).join(', ') : ''
+  // a legutóbbi érték felirata oda kerül, ahol nem ül rá a görbére vagy egy határvonalra
+  const falling = pts[pts.length - 2].value > e.value, hits = dy => [e.r?.lo, e.r?.hi].some(v => v != null && Math.abs(Y(v) - (Y(e.value) + dy - 6)) < 14), fits = Y(e.value) + 36 < H - B
+  const below = fits && (falling ? !hits(36) || hits(-20) : hits(-20) && !hits(36))
+  const main = `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px" role="img" aria-label="${esc(p.title)} időben, ${pts.length} mérés, a határértékekkel. A pontos értékek a lenti táblázatban vannak."><path d="${l.band}" fill="var(--band)"/>${axis}${ticks(H)}<path d="${l.over}" fill="var(--alert)" opacity=".38"/><path d="${l.lines}" stroke="var(--link)" stroke-width="2.5" stroke-dasharray="7 5"/>
+<polyline fill="none" stroke="var(--link)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(m => X(m.t) + ',' + Y(m.value)).join(' ')}"/>${pts.map(m => `<circle cx="${X(m.t)}" cy="${Y(m.value)}" r="${pts.length > 25 ? 5 : 9}" fill="var(${state(m) ? '--alert' : '--link'})" stroke="var(--bg)" stroke-width="${pts.length > 25 ? 2 : 4}"/>`).join('')}
+${e.r ? name(e.r.hi, 'felső') + name(e.r.lo, 'alsó') : ''}${wide ? `<text class="now" x="${X(e.t) + 10}" y="${Y(e.value) + (below ? 36 : -20)}" text-anchor="end" paint-order="stroke" stroke="var(--bg)" stroke-width="5">${esc(e.raw)} ${esc(unit)}</text>` : ''}</svg>`
+  const varies = new Set(pts.filter(m => m.r).map(m => `${m.r.lo}|${m.r.hi}`)).size > 1, skipped = all.length - pts.length
+  // ---- eltérés a határtól
+  const dev = pts.map(deviation), any = dev.some(Boolean), known = dev.filter(d => d != null).length
+  let lower = ''
+  if (any) {
+    const up = Math.max(0, ...dev), down = Math.min(0, ...dev), h = 190, a = up ? 30 : 14, b = h - B - (down ? 26 : 8), Z = v => a + (b - a) * (up - v) / (up - down)
+    const gap = Math.min(...pts.slice(1).map((m, i) => X(m.t) - X(pts[i].t))), w = Math.max(4, Math.min(34, gap * .7)), worst = dev.reduce((k, d, i) => Math.abs(d ?? 0) > Math.abs(dev[k] ?? 0) ? i : k, 0)
+    lower = `<h3 style="margin-top:36px">Eltérés a határértéktől</h3><svg class="dev" viewBox="0 0 ${W} ${h}" role="img" aria-label="Mérésenként, hány százalékkal lépte túl az érték a határt: ${pts.map((m, i) => `${day(m.date)} ${dev[i] == null ? 'nincs tartomány' : pct(dev[i])}`).join('; ')}">
+<line x1="${L}" x2="${W - R}" y1="${Z(0)}" y2="${Z(0)}" stroke="var(--link)" stroke-width="2.5"/>${wide ? `<text class="lim" x="${W - R + 10}" y="${Z(0) + 5}">tartományban</text>` : ''}
+${pts.map((m, i) => { const d = dev[i], x = X(m.t), y = Z(d ?? 0); if (d == null) return ''; if (!d) return `<circle cx="${x}" cy="${y}" r="6" fill="var(--link)" stroke="var(--bg)" stroke-width="2"/>`
+      return `<rect x="${x - w / 2}" y="${Math.min(y, Z(0))}" width="${w}" height="${Math.max(3, Math.abs(y - Z(0)))}" rx="4" fill="var(--alert)"/>${gap > 46 || i === worst || i === pts.length - 1 && Math.abs(X(pts[worst].t) - x) > 46 ? `<text class="pct" x="${x}" y="${d > 0 ? y - 8 : y + 20}" text-anchor="middle">${pct(d)}</text>` : ''}` }).join('')}${ticks(h)}</svg>
+<p class="key">Az oszlop azt mutatja, hány százalékkal volt az érték a felső határ felett vagy az alsó alatt. A pont azt jelenti, hogy a tartományban volt.</p>`
+  }
+  el.innerHTML = `<h3>Trend és határértékek</h3>${named ? `<p class="key">Szaggatott vonal: ${named} ${esc(unit)}</p>` : ''}${main}<div class="tip" hidden></div>
+<p class="key">${known ? `A zöld sáv a referenciatartomány${varies ? '. A laborok tartománya eltért, ezért a sáv mérésenként változik' : ''}.${any ? ' Pirossal az, ami azon kívül esik.' : ' Minden mérés ezen belül volt.'}` : 'A leleteken nem szerepel számszerű referenciatartomány, ezért csak a trend látszik.'}${skipped ? ` A más mértékegységű vagy nem számszerű mérések (${skipped}) csak a táblázatban vannak.` : ''}</p>${lower}`
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip')
+  svg.onpointermove = svg.onpointerdown = ev => {
+    const x = ev.clientX - svg.getBoundingClientRect().left
+    const i = pts.reduce((b, m, j) => Math.abs(X(m.t) - x) < Math.abs(X(pts[b].t) - x) ? j : b, 0), m = pts[i], d = dev[i]
+    tip.hidden = false
+    tip.textContent = `${day(m.date)}  ${m.raw} ${m.unit}${d ? `, ${pct(Math.abs(d)).replace('+', '')} a határ ${d > 0 ? 'felett' : 'alatt'}` : state(m) ? ', ' + state(m) : ''}`
+    tip.style.left = Math.min(W - tip.offsetWidth / 2, Math.max(tip.offsetWidth / 2, X(m.t))) + 'px'; tip.style.top = svg.offsetTop + Y(m.value) + 'px'
+  }
+  svg.onpointerleave = () => { tip.hidden = true }
+}
+
+// ---------- keresés ----------
+const div = document.createElement('div')
+const text = html => { div.innerHTML = html; const t = div.textContent.replace(/\s+/g, ' ').trim(); div.textContent = ''; return t.normalize('NFC') }
+let index
+function hits(q) {
+  index ??= D.pages.map(p => { const t = text(p.html.replace(/<\/(td|th|p|li|h\d)>/g, ' $&')); return { p, t, head: plain(p.title), sum: plain(p.summary), body: plain(t) } })
+  const words = plain(q).split(/\s+/).filter(Boolean), count = (s, w) => s.split(w).length - 1
+  return index.filter(e => words.every(w => e.head.includes(w) || e.sum.includes(w) || e.body.includes(w)))
+    .map(e => ({ ...e, words, score: words.reduce((n, w) => n + count(e.head, w) * 20 + count(e.sum, w) * 4 + Math.min(10, count(e.body, w)), 0) }))
+    .sort((a, b) => b.score - a.score)
+}
+function marked(s, words) {
+  const n = plain(s); let out = '', i = 0
+  while (i < s.length) { const w = words.find(w => n.startsWith(w, i)); out += w ? `<mark>${esc(s.slice(i, i + w.length))}</mark>` : esc(s[i]); i += w ? w.length : 1 }
+  return out
+}
+function results(q) {
+  const r = hits(q)
+  return top(null, false, `„${esc(q)}”`, r.length ? `${r.length} találat` : 'Nincs találat') + field('', r.length ? `<ul class="rows">${r.slice(0, 60).map(e => {
+    const at = Math.min(...e.words.map(w => e.body.indexOf(w)).filter(i => i >= 0)), from = Math.max(0, at - 60)
+    const part = at === Infinity ? e.p.summary : (from ? '…' : '') + e.t.slice(from, from + 200) + (e.t.length > from + 200 ? '…' : '')
+    return `<li><a href="#${e.p.id}"><div class="in"><b>${marked(full(e.p).normalize('NFC'), e.words)}</b><span>${marked(part.normalize('NFC'), e.words)}</span>${where(e.p)}</div></a></li>`
+  }).join('')}</ul>` : '<p>Próbáld rövidebb szóval, vagy kérdezd meg az asszisztensedet.</p>')
+}
+
+// ---------- megjelenítés ----------
+document.getElementById('lablec').textContent = `Az oldal pillanatkép: ${day(D.created)} ${D.documents} lelet van a wikiben${D.pending ? `, ebből ${D.pending} még feldolgozásra vár` : ''}. Nem orvosi dokumentum, az eredeti leletek az irányadók.`
+let current
+function show(move) {
+  const id = decodeURIComponent(location.hash.slice(1)), q = box.value.trim()
+  const p = byId.get(id), o = ORGANS.find(o => 'szerv-' + o.id === id && o.pages.length), g = p ? null : nodes.get(id)
+  current = !q && p && isLab(p) && series(p).length > 1 ? p : null
+  main.innerHTML = q ? results(q) : p && id !== 'overview' ? page(p) : g ? folder(g) : o ? organ(o) : home()
+  document.title = q || !(p || g || o) ? 'Egészség-wiki' : `${p?.title ?? (g ? title(g) : o.name)} – Egészség-wiki`
+  for (const t of main.querySelectorAll('table')) { const w = document.createElement('div'); w.className = 'scroll'; t.replaceWith(w); w.append(t) }
+  if (p?.labs) for (const c of main.querySelectorAll('.body td')) { const w = { H: 'magas', L: 'alacsony' }[c.textContent.trim()]; if (w) c.innerHTML = `<span class="flag">${w}</span>` }
+  if (current) chart(document.getElementById('abra'), current)
+  place()
+  here = q ? null : p ? nodeOf.get(p) ?? p.id : g ?? (o ? null : 'kezdolap')
+  if (move !== false) for (const n of here?.kids ? [...above(here), here] : []) toggled.delete(n.id)
+  tree()
+  if (move) { scrollTo(0, 0); drawer(false); main.focus({ preventScroll: true }) }
+  if (move !== false) menu.querySelector('.on')?.scrollIntoView({ block: 'nearest' })
+}
+
+// ---------- oldalmenü ----------
+// az út mindig nyitva van; amit a felhasználó nyit vagy csuk, az felülírja
+let here, all = false
+const toggled = new Map()
+function tree() {
+  const path = new Set(here?.kids ? [...above(here), here] : [])
+  const isOpen = n => toggled.get(n.id) ?? (all || path.has(n))
+  const bad = n => (n.page && off(n.page) ? 1 : 0) + under(n).filter(off).length
+  const item = (link, label, on, lead, tail = '', c = '') => `<div class="n${on ? ' on' : ''}${c}">${lead}<a href="${link}"${on ? ' aria-current="page"' : ''}>${label}</a>${tail}</div>`
+  const list = n => `<ul>${kids(n).map(k => {
+    const open = k.kids.size && isOpen(k), name = esc(k.page && k.page.date ? full(k.page) : title(k))
+    const lead = k.kids.size ? `<button type="button" data-n="${k.id}" aria-expanded="${!!open}" aria-label="${name}: almenü"></button>` : '<i></i>'
+    return `<li>${item(href(k), name, k === here, lead, k.kids.size ? `<em>${under(k).length + (k.page ? 1 : 0)}</em>` : '', bad(k) ? ' x' : '')}${open ? list(k) : ''}</li>`
+  }).join('')}</ul>`
+  const y = menu.scrollTop
+  menu.innerHTML = `<ul><li>${item('#kezdolap', 'Kezdőlap', here === 'kezdolap' || here === 'overview', '<i></i>')}</li>${byId.has('timeline') ? `<li>${item('#timeline', 'Idővonal', here === 'timeline', '<i></i>')}</li>` : ''}</ul>${list(root)}`
+  menu.scrollTop = y
+  document.getElementById('mind').textContent = all ? 'Mappák becsukása' : 'Minden mappa kinyitása'
+}
+menu.addEventListener('click', e => {
+  const b = e.target.closest('button')
+  if (b) { toggled.set(b.dataset.n, b.getAttribute('aria-expanded') !== 'true'); tree(); menu.querySelector(`[data-n="${b.dataset.n}"]`).focus() }
+})
+document.getElementById('mind').onclick = () => { all = !all; toggled.clear(); tree() }
+const burger = document.getElementById('menugomb')
+function drawer(open) { if (document.body.classList.toggle('menu', open)) box.focus({ preventScroll: true }); burger.setAttribute('aria-expanded', open) }
+burger.onclick = () => drawer(true)
+document.getElementById('fatyol').onclick = () => { drawer(false); burger.focus() }
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu')) { drawer(false); burger.focus() } })
+box.addEventListener('keydown', e => { if (e.key === 'Enter' && box.value.trim()) { drawer(false); main.focus() } })
+addEventListener('hashchange', () => { box.value = ''; show(true) })
+// ugyanarra az oldalra mutató találatnál nincs hashchange
+addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a && a.getAttribute('href') === (location.hash || '#kezdolap') && (box.value || document.body.classList.contains('menu'))) { e.preventDefault(); box.value = ''; show(true) } })
+box.addEventListener('input', () => show(false))
+let width = 0
+const resized = new ResizeObserver(() => { if (main.clientWidth === width) return; width = main.clientWidth; const el = document.getElementById('abra'); if (current && el) chart(el, current); place() })
+resized.observe(main)
+document.fonts?.ready.then(place)
+show()
+}
+</script>
+</body>
+</html>
