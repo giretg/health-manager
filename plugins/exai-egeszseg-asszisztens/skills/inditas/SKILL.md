@@ -5,7 +5,7 @@ description: Az EXAI Egészség asszisztens elindítása és folytatása. Haszn�
 
 # Indítás
 
-Előbb töltsd be az `alap` skillt. Ha már van tudásbázis, futtasd a `status` parancsot, egy mondatban mondd el, hol tartotok, és folytasd onnan. Ne kezdd elölről.
+Előbb töltsd be az `alap` skillt. Ha már van tudásbázis, futtasd a `status` parancsot, egy mondatban mondd el, hol tartotok, és folytasd onnan. Ne kezdd elölről. Ha a `viewer` mezőben `todo` van (például a plugin frissítése után egy meglévő tudásbázisnál), azt is végezd el.
 
 Végig igaz: egyszerre egy lépést mondj, várd meg a választ, és minden üzenet végén legyen világos, mi a felhasználó következő teendője.
 

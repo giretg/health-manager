@@ -35,7 +35,7 @@ A mentést ne kommentáld, menj tovább a következő kérdésre.
 
 1. Frissítsd az `overview.md`-t: kiről van szó, aktív betegségek, gyógyszerek, allergiák, tartós eltérések, családi kockázatok, életmód, célok.
 2. Olvasd vissza röviden, és kérdezd meg, mi nem pontos. A javítást `note` paranccsal rögzítsd, és írd át.
-3. Készítsd el vagy frissítsd a wiki nézegetőt (`nezegeto` skill), hogy lássa, mi állt össze róla.
+3. A wiki nézegető a mentésekkel magától frissült. Végezd el, ami a `viewer` mező `todo` részében áll (`nezegeto` skill), és mondd meg, hol láthatja, mi állt össze róla. Ha az interjú félbemarad, a `todo` akkor is a te dolgod.
 4. Ne üres mezővel búcsúzz: tegyél három személyes javaslatot, amelyek az ő leleteiből és céljaiból következnek, például egy tartósan emelkedő érték megbeszélése, felkészítő a közelgő vizitre, életmódprogram, dashboard. Kérdezd meg, melyikkel kezdjétek.
 
 ## Frissítő interjú

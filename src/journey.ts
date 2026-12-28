@@ -4,7 +4,7 @@ import path from 'node:path'
 import { Vault, UserError, type SourceEntry } from './vault.js'
 import { addNote, dropItems, extractPages, kindOf, MAX_FILE_BYTES } from './sources.js'
 import { coverage, normalize } from './wiki.js'
-import { viewerStatus } from './viewer.js'
+import { refreshViewer } from './viewer.js'
 
 /**
  * A felhasználó útja: leletek → feldolgozás → intake interjú → használat.
@@ -166,7 +166,7 @@ export async function status(vault: Vault) {
     documents: { total: documents.length, done, pending, waitingInDropFolder: waiting },
     interview: { closed: iv.topics.filter((t) => t.status === 'done' || t.status === 'skipped').length, total: iv.topics.length, next: iv.next },
     ...(unwrittenNotes.length ? { unwrittenNotes } : {}),
-    viewer: await viewerStatus(vault),
+    viewer: await refreshViewer(vault),
     coverage: coverage(sources, (await vault.pageMeta()).length),
   }
 }

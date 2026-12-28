@@ -12,6 +12,6 @@ Előbb töltsd be az `alap` skillt és az `iras.md` leírását.
 3. **Biztonság.** Nézd végig, mi szól ellene: szív- és érrendszeri betegség, terhesség, sérülés, cukorbetegség, vesebetegség, evészavar, gyógyszer mellékhatása. Ha ilyen van, vagy régóta nem mozgott és panasza van, a program előtt orvosi egyeztetést kérj, és mondd meg, mit kérdezzen meg. Szélsőséges diétát, böjtöt ne javasolj.
 4. **Program.** 8–12 hét, heti bontásban, fokozatosan. Kevés, konkrét szokás: mikor, mennyit, mi a minimum egy rossz napon. Minden elemnél egy mondat, miért épp neki való, a saját adatára hivatkozva. Általános ajánlásnál (például WHO) nevezd meg a forrást.
 5. **Mérés.** Mit kövessen, milyen gyakran, és mikor érdemes laborkontrollt kérni.
-6. Mutasd meg, igazítsátok az életéhez, majd mentsd `analyses/program-<téma>-<dátum>.md` néven.
+6. Mutasd meg, igazítsátok az életéhez, majd mentsd `analyses/program-<téma>-<dátum>.md` néven. A mentés és minden későbbi követés után végezd el, ami a `viewer` mező `todo` részében áll (`nezegeto` skill).
 
 **Követés:** ha beszámol, `note` paranccsal rögzítsd, frissítsd a program `## Haladás` szakaszát, és igazíts a következő héten. Kihagyott hét után ne szidd meg, hanem könnyíts. Fájdalomnál, szédülésnél, mellkasi panasznál állítsd le, és küldd orvoshoz.

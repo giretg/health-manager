@@ -175,7 +175,7 @@ test('wiki nézegető: önálló oldal, a leletből jövő kód nem fut, az arti
     { path: 'labs/glukoz.md', type: 'lab', title: 'Glükóz', summary: 's', body: '| dátum | érték | egység | ref. |\n|---|---|---|---|\n| 2025-11-03 | 6,9 | mmol/l | 3,9-6,1 |', sources },
   ] })
   assert.equal(w.code, 0, w.err)
-  assert.equal(run(['status']).json().viewer.upToDate, false)
+  assert.equal(run(['status']).json().viewer.ready, true, 'az első írás után magától elkészül')
   // tetszőleges, mélyebb szerkezet is írható; a hiányzó mappafőoldalra a lint figyelmeztet
   const deep = (p: string) => ({ path: p, type: 'note', title: 'Őszi terv', summary: 's', body: 'b', sources })
   assert.equal(run(['write'], { logEntry: 'x', pages: [deep('sport.md'), deep('sport/edzesterv/2026-osz/elso-het.md'), deep('sport/edzesterv/attekintes.md')] }).code, 0)
@@ -186,7 +186,8 @@ test('wiki nézegető: önálló oldal, a leletből jövő kód nem fut, az arti
     assert.doesNotMatch(html, /(?:src|href)="https?:|@import|__ADAT__/, 'semmit nem tölt be kívülről')
     return { html, data: JSON.parse(/<script type="application\/json" id="adat">(.*?)<\/script>/s.exec(html)![1]) }
   }
-  assert.equal(run(['viewer']).json().artifact, 'még nem kérdeztük meg')
+  assert.match(run(['status']).json().viewer.todo, /egyszer kérdezd meg/)
+  assert.equal(run(['viewer-settings'], { asked: true }).json().todo, undefined, 'csak egyszer kérdez')
   assert.equal(existsSync(path.join(dir, 'exports/wiki-nezegeto-artifact.html')), false, 'döntés nélkül nem készül artifact')
   const local = read('wiki-nezegeto.html').data
   const page = local.pages.find((p: { id: string }) => p.id === 'sources--a')
@@ -195,16 +196,47 @@ test('wiki nézegető: önálló oldal, a leletből jövő kód nem fut, az arti
   assert.ok(local.pages.some((p: { path: string }) => p.path === 'sport/edzesterv/2026-osz/elso-het'))
   assert.deepEqual(local.pages.find((p: { id: string }) => p.id === 'labs--glukoz').back, ['sources--a'])
   assert.ok(existsSync(path.join(dir, 'exports', decodeURIComponent(local.sources[src.id].file))), 'az eredeti lelet megnyitható')
-  assert.equal(run(['status']).json().viewer.upToDate, true)
 
   assert.match(run(['viewer-settings'], { artifact: true }).err, /kitakarni/)
-  assert.equal(run(['viewer-settings'], { artifact: true, hide: ['Minta Béla'] }).code, 0)
-  assert.equal(run(['status']).json().viewer.upToDate, false, 'a takarás változása után újra kell készíteni')
-  assert.equal(run(['viewer-settings'], { url: 'https://claude.ai/artifact/x' }).json().artifact, true)
-  assert.equal(run(['viewer']).json().artifact.url, 'https://claude.ai/artifact/x')
+  const asked = run(['viewer-settings'], { artifact: true, hide: ['Minta Béla'] }).json()
+  assert.ok(existsSync(asked.artifactFile), 'az igen után külön parancs nélkül elkészül')
+  assert.match(asked.todo, /még nincs feltöltve/)
   assert.doesNotMatch(read('wiki-nezegeto-artifact.html').html, /Minta\s+Béla|Minta_Bela|000[\s-]?000[\s-]?000/i)
-  assert.equal(run(['viewer-settings'], { url: 'https://claude.ai/artifact/y' }).code, 0)
-  assert.equal(run(['status']).json().viewer.upToDate, true, 'a cím mentése nem teszi elavulttá')
+  const saved = run(['viewer-settings'], { url: 'https://claude.ai/artifact/x' }).json()
+  assert.deepEqual([saved.url, saved.todo], ['https://claude.ai/artifact/x', undefined])
+  assert.equal(run(['status']).json().viewer.todo, undefined)
+
+  // új információ: mindkét fájl frissül, és az artifactot is frissíteni kell, újabb kérdés nélkül
+  const added = run(['write'], { logEntry: 'x', pages: [{ ...deep('sport/uszas.md'), title: 'Úszás Minta Bélával' }] }).json()
+  assert.match(added.viewer.todo, /kérdés nélkül/)
+  assert.ok(read('wiki-nezegeto.html').html.includes('Úszás Minta Bélával'))
+  assert.match(read('wiki-nezegeto-artifact.html').html, /Úszás •••val/, 'a ragozott név is kimarad')
+  assert.equal(run(['viewer-settings'], { url: 'https://claude.ai/artifact/x' }).json().todo, undefined)
+  const [last] = run(['changes', '--limit', '1']).json()
+  assert.match(run(['revert', String(last.seq), '--reason', 'x']).json().viewer.todo, /elavult/)
+  assert.ok(!read('wiki-nezegeto.html').html.includes('Úszás'))
+})
+
+test('wiki nézegető: a frissítés előtti tudásbázisnál az első állapotlekérdezés elkészíti, hibája nem akasztja meg az írást', async () => {
+  dir = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'exai-regi-')), 'wiki')
+  assert.equal(run(['init']).json().viewer.ready, false, 'üres tudásbázishoz nem készül')
+  const id = run(['note'], { text: 'Jól vagyok.', occasion: 'beszélgetés' }).json().sourceId
+  const write = (page: string, title: string) => run(['write'], { logEntry: 'x', pages: [{ path: page, type: 'profile', title, summary: 's', body: 'b', sources: [{ id, page: 1 }] }] })
+  write('profile/celok.md', 'Célok')
+  const file = path.join(dir, 'exports/wiki-nezegeto.html')
+  await fs.rm(file)
+  await fs.rm(path.join(dir, '.healthwiki/viewer.json'))
+  assert.match(run(['status']).json().viewer.todo, /Új a felhasználónak/)
+  const first = (await fs.stat(file)).mtimeMs
+  run(['status'])
+  assert.equal((await fs.stat(file)).mtimeMs, first, 'változás nélkül nem készül újra')
+
+  await fs.rm(file)
+  await fs.mkdir(file)
+  const w = write('profile/csalad.md', 'Család')
+  assert.equal(w.code, 0, w.err)
+  assert.match(w.json().viewer.error, /nem frissült/)
+  assert.match(run(['page', 'profile/csalad.md']).out, /Család/)
 })
 
 test('áthelyezés: a hivatkozások követik, visszavonható, hibánál semmi sem változik', async () => {

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { Marked } from 'marked'
 import { DIRS, UserError, type SourceEntry, type Vault, type WikiPage } from './vault.js'
@@ -19,32 +20,68 @@ export type ViewerSettings = {
   url?: string
   /** Az artifactban kitakarandó szövegek (név, lakcím). */
   hide?: string[]
-  /** A legutóbbi elkészített nézegetőben lévő utolsó változás sorszáma. */
-  builtSeq?: number
+  /** Már szóba hoztuk az artifactot, de nem döntött: magunktól ne kérdezzük újra. */
+  asked?: boolean
+  /** Az elkészített fájlok állapota (lásd currentState). */
+  built?: string
+  /** Az artifactként feltöltött oldal állapota. */
+  published?: string
 }
 const SETTINGS = `${DIRS.meta}/viewer.json`
+const LOCAL = `${DIRS.exports}/wiki-nezegeto.html`
+const ARTIFACT = `${DIRS.exports}/wiki-nezegeto-artifact.html`
 
 async function settings(vault: Vault): Promise<ViewerSettings> {
   return JSON.parse((await vault.storage.readText(SETTINGS)) ?? '{}') as ViewerSettings
 }
 
-export async function saveViewerSettings(vault: Vault, input: Pick<ViewerSettings, 'artifact' | 'url' | 'hide'>): Promise<ViewerSettings> {
+export async function saveViewerSettings(vault: Vault, input: Pick<ViewerSettings, 'artifact' | 'url' | 'hide' | 'asked'>): Promise<void> {
   if (input.artifact !== undefined && typeof input.artifact !== 'boolean') throw new UserError('Az artifact true vagy false lehet.')
+  if (input.asked !== undefined && typeof input.asked !== 'boolean') throw new UserError('Az asked true vagy false lehet.')
   if (input.url !== undefined && !/^https:\/\//.test(input.url)) throw new UserError('Az url https:// címmel kezdődjön.')
   if (input.hide !== undefined && !(Array.isArray(input.hide) && input.hide.every((h) => typeof h === 'string'))) throw new UserError('A hide szövegek listája legyen.')
-  const next: ViewerSettings = { ...(await settings(vault)), ...Object.fromEntries((['artifact', 'url', 'hide'] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]])) }
+  const next: ViewerSettings = { ...(await settings(vault)), ...Object.fromEntries((['artifact', 'url', 'hide', 'asked'] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]])) }
   if (next.artifact && !next.hide?.some((h) => h.trim())) throw new UserError('Artifacthoz add meg a hide mezőben, mit kell kitakarni: a felhasználó neve, ahogy a leleteken szerepel, és a lakcíme.')
-  // más tartalmú artifact kell: a korábban elkészített már nem friss
-  if (input.artifact !== undefined || input.hide !== undefined) delete next.builtSeq
-  await vault.storage.writeText(SETTINGS, JSON.stringify(next, null, 2) + '\n')
-  return next
+  // a cím mentése jelzi, hogy a legutóbb elkészített oldal fel van töltve
+  if (input.url !== undefined) next.published = next.built
+  await save(vault, next)
 }
 
-const lastSeq = async (vault: Vault) => (await vault.changes()).at(-1)?.seq ?? 0
+const save = (vault: Vault, s: ViewerSettings) => vault.storage.writeText(SETTINGS, JSON.stringify(s, null, 2) + '\n')
 
-export async function viewerStatus(vault: Vault) {
-  const s = await settings(vault)
-  return { upToDate: s.builtSeq === (await lastSeq(vault)), artifact: s.artifact ?? 'még nem kérdeztük meg', ...(s.url ? { url: s.url } : {}) }
+/** Mindaz, amitől az oldal más lenne: a wiki változásai, a várakozó leletek száma, a sablon (a plugin frissítése is) és az artifact beállításai. */
+async function currentState(vault: Vault, s: ViewerSettings): Promise<string> {
+  const documents = (await vault.sources()).filter((d) => d.kind !== 'human_note')
+  const parts = [(await vault.changes()).at(-1)?.seq ?? 0, documents.length, documents.filter((d) => d.status === 'done').length, template(), s.artifact ?? null, s.hide ?? []]
+  return crypto.createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 16)
+}
+
+/**
+ * A nézegető magától készül: amint van oldal a wikiben, elkészül, és minden változás után frissül.
+ * A `todo` az, ami a gépen kívül marad, tehát a beszélgetést vivő modell dolga.
+ */
+export async function refreshViewer(vault: Vault, now = new Date()) {
+  let s = await settings(vault)
+  if (!(await vault.pageMeta()).length) return { ready: false }
+  try {
+    const files = [LOCAL, ...(s.artifact ? [ARTIFACT] : [])]
+    if (s.built !== (await currentState(vault, s)) || (await Promise.all(files.map((f) => vault.storage.exists(f)))).includes(false)) {
+      await buildViewer(vault, now)
+      s = await settings(vault)
+    }
+  } catch (e) {
+    // a nézegető hibája nem teheti sikertelenné azt a műveletet, amely után készül
+    return { ready: false, error: `A nézegető nem frissült: ${(e as Error).message}` }
+  }
+  const todo = s.artifact ? (!s.url ? 'A felhasználó kérte az artifactot, de még nincs feltöltve: a munka végén készítsd el (nezegeto skill).'
+    : s.published !== s.built ? 'Az artifact elavult: a munka végén frissítsd kérdés nélkül (nezegeto skill).' : undefined)
+    : s.artifact === undefined && !s.asked ? 'Új a felhasználónak: a munka végén mondd el, hogy elkészült a nézegető, és egyszer kérdezd meg az artifactot (nezegeto skill).' : undefined
+  return {
+    ready: true, file: await vault.storage.linkFor(LOCAL),
+    ...(s.artifact ? { artifactFile: await vault.storage.linkFor(ARTIFACT) } : {}),
+    ...(s.artifact && s.url ? { url: s.url } : {}),
+    ...(todo ? { todo } : {}),
+  }
 }
 
 /** Az oldal horgonya a nézegetőben: labs/hba1c.md → labs--hba1c */
@@ -68,7 +105,9 @@ async function redactions(vault: Vault, sources: SourceEntry[], pages: WikiPage[
   for (const s of sources) texts.push((await vault.sourceText(s.id)).join('\n'))
   for (const t of texts) for (const [, a, b, c] of t.matchAll(TAJ)) tajs.add(`(?<!\\d)${a}[\\s.-]?${b}[\\s.-]?${c}(?!\\d)`)
   const strings = [...new Set([...names, ...hide.map((h) => h.trim())])].filter((h) => h.length > 1).sort((a, b) => b.length - a.length)
-  return [...tajs, ...strings.map(literal)].map((re) => new RegExp(re, 'giu'))
+  // ragozva is: Béla → Bélával, Bélának
+  const inflected = (h: string) => literal(h).replace(/[ae]$/i, (c) => (c.toLowerCase() === 'a' ? '[aá]' : '[eé]'))
+  return [...tajs, ...strings.map(inflected)].map((re) => new RegExp(re, 'giu'))
 }
 
 /** Markdown → HTML. A leletből származó szöveg nem megbízható: nyers HTML, kép és nem webes hivatkozás nem jut át. */
@@ -99,13 +138,12 @@ function renderer(titles: Map<string, string>) {
 }
 
 /** Mindig elkészül a saját példány; ha a felhasználó kérte, az artifactnak szánt is. */
-export async function buildViewer(vault: Vault, now = new Date()) {
+export async function buildViewer(vault: Vault, now = new Date()): Promise<void> {
   const s = await settings(vault)
-  const builtSeq = await lastSeq(vault)
-  const local = await render(vault, {}, now)
-  const artifact = s.artifact ? { ...(await render(vault, { artifact: true, hide: s.hide }, now)), url: s.url } : undefined
-  await vault.storage.writeText(SETTINGS, JSON.stringify({ ...s, builtSeq }, null, 2) + '\n')
-  return { local, artifact: artifact ?? (s.artifact === false ? 'nem kérte' : 'még nem kérdeztük meg') }
+  const built = await currentState(vault, s)
+  await render(vault, {}, now)
+  if (s.artifact) await render(vault, { artifact: true, hide: s.hide }, now)
+  await save(vault, { ...s, built })
 }
 
 /** Az artifact változatban nincs TAJ-szám, eredeti fájlnév és a gépen lévő fájlokra mutató hivatkozás. */
@@ -151,7 +189,5 @@ async function render(vault: Vault, opts: { artifact?: boolean; hide?: string[] 
     })),
   }
   const html = template().replace('__ADAT__', () => JSON.stringify(data).replace(/</g, '\\u003c'))
-  const key = `${DIRS.exports}/${opts.artifact ? 'wiki-nezegeto-artifact' : 'wiki-nezegeto'}.html`
-  await vault.storage.writeText(key, html)
-  return { path: key, link: await vault.storage.linkFor(key), pages: pages.length, bytes: Buffer.byteLength(html) }
+  await vault.storage.writeText(opts.artifact ? ARTIFACT : LOCAL, html)
 }
